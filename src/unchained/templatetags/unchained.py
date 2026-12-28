@@ -4,10 +4,8 @@ from decimal import Decimal
 from django import template
 from django.apps import apps
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
-from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.templatetags import admin_list
 from django.contrib.admin.templatetags.admin_urls import add_preserved_filters
-from django.contrib.admin.templatetags.base import InclusionAdminNode
 from django.contrib.admin.utils import display_for_value, quote
 from django.template.defaultfilters import floatformat
 from django.urls import NoReverseMatch, reverse
@@ -17,8 +15,23 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
 from .. import actions, conditions, conf, filters, icons, list_views, nav, page_menus, panels, rows
+from ..compat import NATIVE_ACTIONS, ActionLocation, inclusion_node
 
 register = template.Library()
+
+if not NATIVE_ACTIONS:
+
+    @register.simple_tag
+    def csp_nonce_attr(media=""):
+        """Django 6.1 has this built in. The admin of older versions doesn't support nonces."""
+        return media
+
+
+@register.filter
+def to_object_display_value(value):
+    """The filter of Django 6.1's admin_filters, which older versions don't have."""
+    return str(value).strip() or "-"
+
 
 # Scripts ModelAdmin.media always includes. A read-only change list uses none of them.
 DEFAULT_ADMIN_JS = {
@@ -196,11 +209,14 @@ def topbar_actions(context):
         hidden = [(f"{location.value}-select_across", 1)]
     else:
         adminform, action_form = context.get("adminform"), context.get("action_form")
-        if not adminform or not action_form or not _is_plain(action_form):
+        if not adminform or not action_form:
             return {}
         location, obj = ActionLocation.CHANGE_FORM, context["original"]
-        found = actions.get_actions(adminform.model_admin, request, location, obj)
         hidden = [(ACTION_CHECKBOX_NAME, obj.pk)]
+        if not _is_plain(action_form):
+            # Django 6.1 shows it in the change form, with change_form_actions.html.
+            return {} if NATIVE_ACTIONS else {"form": action_form, "hidden": hidden}
+        found = actions.get_actions(adminform.model_admin, request, location, obj)
     # Two buttons and a menu for the rest, but no menu for a single one.
     visible = 3 if len(found) == 3 else 2
     return {
@@ -393,7 +409,7 @@ def result_list(context, cl):
 
 @register.tag(name="unchained_result_list")
 def result_list_tag(parser, token):
-    return InclusionAdminNode(
+    return inclusion_node(
         "unchained_result_list",
         parser,
         token,

@@ -407,7 +407,7 @@ class PagingTests(AdminTestCase):
     def test_uncounted_page_links(self):
         def pages(query):
             nav = self.uncounted(query)[0].split('<nav class="paginator"')[1].split("</nav>")[0]
-            return re.findall(r">(\d+)</a>", nav)
+            return re.findall(r">(\d+)</(?:a|span)>", nav)
 
         self.assertEqual(pages(""), ["1", "2"])
         self.assertEqual(pages("?p=3"), ["1", "2", "3", "4"])

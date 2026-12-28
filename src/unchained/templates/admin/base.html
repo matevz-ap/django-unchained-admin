@@ -42,7 +42,7 @@
       {% endblock %}
     </nav>
     {% endblock %}{% endif %}
-    {% block actions-bar %}{% topbar_actions as bar %}{% if bar.buttons %}{% include "unchained/action_buttons.html" %}{% endif %}{% endblock %}
+    {% block actions-bar %}{% topbar_actions as bar %}{% if bar.buttons %}{% include "unchained/action_buttons.html" %}{% elif bar.form %}<form method="post" class="topbar-actions">{% csrf_token %}{% for name, value in bar.hidden %}<input type="hidden" name="{{ name }}" value="{{ value|stringformat:"s" }}">{% endfor %}{% include "admin/actions.html" %}</form>{% endif %}{% endblock %}
     {% block object-tools %}{% endblock %}
   </header>
   {% if menu.as_tabs and not cl %}<div class="list-head">{% include "unchained/page_tabs.html" %}</div>{% endif %}

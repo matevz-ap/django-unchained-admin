@@ -1,9 +1,8 @@
-from unittest import mock
+from unittest import mock, skipUnless
 
 from django import forms
 from django.contrib import admin
 from django.contrib.admin.helpers import ActionForm
-from django.contrib.admin.options import ActionLocation
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
@@ -15,9 +14,11 @@ from tasks.models import Issue
 
 from unchained import checks
 from unchained.admin import (
+    ActionLocation,
     DialogForm,
     action,
 )
+from unchained.compat import NATIVE_ACTIONS
 
 from .base import AdminTestCase
 
@@ -46,7 +47,7 @@ class ActionTests(AdminTestCase):
         return self.client.post(self.url + "?status=todo", data, headers=headers)
 
     def staff(self, *codenames):
-        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        staff, _ = get_user_model().objects.get_or_create(username="staff", is_staff=True)
         staff.user_permissions.set(Permission.objects.filter(codename__in=codenames))
         self.client.force_login(staff)
 
@@ -175,6 +176,7 @@ class ActionTests(AdminTestCase):
         self.assertRedirects(self.client.post(mine, data), mine)
         self.assertEqual(list(Issue.objects.filter(blocked=False)), [self.issue])
 
+    @skipUnless(NATIVE_ACTIONS, "Django 6.1 added these")
     def test_plain_django_actions_are_buttons_on_the_change_form(self):
         @admin.action(description="Ping %(verbose_name)s", location=ActionLocation.CHANGE_FORM)
         def ping(model_admin, request, queryset):
@@ -194,7 +196,61 @@ class ActionTests(AdminTestCase):
         with mock.patch.object(IssueAdmin, "action_form", OwnForm):
             html = self.get(self.form_url)
         self.assertIn('<select name="CHANGE_FORM-action"', html)
-        self.assertNotIn("topbar-actions", html)
+        self.assertNotIn('value="mark_done" class="button', html)
+        self.assertIn('name="CHANGE_FORM-note"', html)
+
+        def note(model_admin, request, queryset):
+            queryset.update(title=request.POST["CHANGE_FORM-note"])
+
+        data = {"CHANGE_FORM-action": "note", "_selected_action": self.issue.pk}
+        with mock.patch.multiple(
+            IssueAdmin, action_form=OwnForm, actions=[action(note, location="form")]
+        ):
+            self.client.post(self.form_url, data)  # the note is required
+            self.issue.refresh_from_db()
+            self.assertEqual(self.issue.title, "Issue todo")
+            self.client.post(self.form_url, {**data, "CHANGE_FORM-note": "Noted"})
+        self.issue.refresh_from_db()
+        self.assertEqual(self.issue.title, "Noted")
+
+    def test_change_form_action_requests(self):
+        def post(status, **data):
+            data = {"CHANGE_FORM-action": "mark_done", "_selected_action": self.issue.pk, **data}
+            self.assertEqual(self.client.post(self.form_url, data).status_code, status)
+            self.issue.refresh_from_db()
+
+        post(400, _selected_action=self.done.pk)
+        post(400, _selected_action=[self.issue.pk, self.done.pk])
+        post(200, _save="Save")  # saves the form, which has errors
+        post(302, **{"CHANGE_FORM-action": "unblock"})  # an action of the list
+        self.assertEqual(self.issue.status, "todo")
+        self.staff("view_issue")
+        post(403)  # not available to them
+        self.assertEqual(self.issue.status, "todo")
+        self.staff()
+        post(403)
+
+    def test_get_actions_without_a_location(self):
+        def get_actions(model_admin, request):
+            return super(IssueAdmin, model_admin).get_actions(request)
+
+        with mock.patch.object(IssueAdmin, "get_actions", get_actions):
+            html = self.get()
+            self.assertIn('data-dialogs="assign"', html)
+            self.assertNotIn('class="row-actions"', html)
+            self.assertNotIn("topbar-actions", self.get(self.form_url))
+            self.assertNotIn("mark_done", self.menu(self.issue).content.decode())
+            found = checks.check_action_locations(None)
+            self.assertEqual({w.id for w in found}, {"unchained.W004"})
+        self.assertEqual(checks.check_action_locations(None), [])
+
+    def test_plural_description(self):
+        @action(description="Ping %(verbose_name)s", description_plural="Ping them")
+        def ping(model_admin, request, queryset):
+            pass
+
+        with mock.patch.object(IssueAdmin, "actions", [ping]):
+            self.assertIn("Ping them</option>", self.get())
 
     def test_list_action_gets_the_filtered_rows(self):
         Issue.objects.update(blocked=True)
@@ -276,7 +332,9 @@ class ActionTests(AdminTestCase):
 
         with mock.patch.object(IssueAdmin, "actions", [fly]):
             errors = admin.site._registry[Issue].check()
-            self.assertEqual([e.id for e in errors], ["unchained.E007"])
+            self.assertEqual(
+                [e.id for e in errors], ["unchained.E007" if NATIVE_ACTIONS else "admin.E129"]
+            )
             self.assertIn("'chek' in the action IssueAdmin.fly", checks.check_icons(None)[0].msg)
         with mock.patch.object(TeamAdmin, "actions", [fly]):
             self.assertEqual(

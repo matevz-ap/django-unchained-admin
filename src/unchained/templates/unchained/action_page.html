@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n admin_urls admin_filters %}
+{% load i18n admin_urls unchained %}
 {% block extrahead %}{{ block.super }}{% if media %}{% csp_nonce_attr media %}{% endif %}{% endblock %}
 {% block breadcrumbs %}<ol class="breadcrumbs">
 <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>

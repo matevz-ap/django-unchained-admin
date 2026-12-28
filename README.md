@@ -6,7 +6,7 @@
 > on it, and don't expect support or a stable API.
 
 A slim theme for the Django admin: plain CSS, htmx and Lucide icons, with no build step.
-Works with your existing `ModelAdmin` classes. Requires Django 6.1+ and Python 3.12+.
+Works with your existing `ModelAdmin` classes. Requires Django 5.2+ and Python 3.12+.
 
 ![Change list grouped by status](assets/screenshot.png)
 
@@ -104,11 +104,14 @@ uv run --with django-unfold==0.110 python scripts/benchmark.py --complex  # cust
 ## Good to know
 
 - Row rendering relies on private parts of Django's admin, so a new Django version may break it.
+- Django 5.2 and 6.0 lack actions on the change form, so the theme adds them, but only for its own
+  `ModelAdmin` and `UnchainedMixin`. See [actions](docs/reference.md#actions).
 - It needs a recent browser: Chrome 123, Safari 17.5 or Firefox 125.
 - The theme's own texts are in English. Those that Django has too are translated.
 - Filters, sorting, search and pagination swap `<main>` with htmx. Popups and `list_editable`
   lists use normal page loads, because Django's scripts bind to those rows once.
 - It works under a strict Content Security Policy, without inline scripts or styles.
+  Nonces need Django 6.1, because the admin of older versions doesn't support them.
 
 ## Development
 

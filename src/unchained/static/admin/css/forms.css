@@ -1,5 +1,7 @@
 /* Unchained: change forms. Replaces Django's admin/css/forms.css (same path, so packages
-   that link to it get this one). Date pickers and other widgets are in widgets.css. */
+   that link to it get this one). Date pickers and other widgets are in widgets.css, which
+   the templates link to since Django 6.1. */
+@import url("widgets.css");
 @layer unchained.forms {
     .module { margin-bottom: 24px; }
     .change-form :is(#content-main, .form-before, .form-after) { max-width: 860px; }
@@ -17,6 +19,8 @@
     .form-row .flex-container { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; }
     .form-row.form-multiline { display: flex; flex-flow: row wrap; gap: 16px; }
     .form-multiline > * { flex: 1 1 200px; }
+    /* Before Django 6.1, fields that share a line are in a container of their own. */
+    .form-row > .flex-container.form-multiline { flex-flow: row wrap; gap: 16px; }
     .aligned :is(label, legend) { font-weight: 500; padding: 0; }
     .required:is(label, legend, th)::after { content: " *"; color: var(--u-red); }
     .aligned .flex-container > :is(input, select, textarea):not([type="checkbox"], [type="file"]) { width: 100%; }
@@ -28,6 +32,10 @@
     .help ul { padding-inline-start: 18px; list-style: disc; }
     .checkbox { display: flex; align-items: center; gap: 8px; }
     .checkbox label { font-weight: 400; }
+    /* Before Django 6.1, a checkbox is directly in its row, and the help is below the row. */
+    .form-row .checkbox-row:not(:has(> .checkbox)) { flex-direction: row; align-items: center; justify-content: start; gap: 8px; }
+    .checkbox-row > label { font-weight: 400; }
+    .flex-container + .help { margin-top: 5px; }
     .errors :is(input, select, textarea, .select2-selection) { border-color: var(--u-red); }
     .radiolist, :is(.flex-container, fieldset) > div[id^="id_"] { display: grid; gap: 6px; }
     .radiolist label, div[id^="id_"] > div > label { display: flex; align-items: center; gap: 8px; font-weight: 400; }
@@ -75,6 +83,9 @@
 
     .tabular .wrapper { overflow-x: auto; border: 1px solid var(--u-border); border-radius: var(--u-radius); }
     .tabular table { width: 100%; }
+    /* Before Django 6.1 there is no wrapper. */
+    .tabular .module:not(:has(.wrapper)) { overflow-x: auto; }
+    .tabular .module:not(:has(.wrapper)) table { border: 1px solid var(--u-border); border-radius: var(--u-radius); border-collapse: separate; border-spacing: 0; }
     .tabular thead th { padding: 7px 10px; font-size: 12px; color: var(--u-text-muted); background: var(--u-bg-subtle); white-space: nowrap; }
     .tabular td { padding: 7px 10px; border-top: 1px solid var(--u-border); vertical-align: top; }
     .tabular td > p { margin: 5px 0; }

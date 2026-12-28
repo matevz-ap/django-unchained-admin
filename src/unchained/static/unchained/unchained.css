@@ -448,6 +448,10 @@
     .breadcrumbs li:last-child { color: var(--u-text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
     .breadcrumbs li + li::before { content: "›"; margin-inline: 8px; color: var(--u-text-muted); font-weight: 400; }
     .breadcrumbs a { color: inherit; }
+    /* Before Django 6.1 they are plain text, and the object tools are in the page as well. */
+    div.breadcrumbs { display: block; overflow: hidden; text-overflow: ellipsis; }
+    div.breadcrumbs a { unicode-bidi: isolate; }
+    body:has(.topbar .object-tools) #content-main > .object-tools { display: none; }
     .object-tools { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
     .topbar-actions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
     .topbar-actions + .object-tools { margin-inline-start: 0; }
@@ -725,7 +729,7 @@
     .paginator { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
     .paginator > * { min-width: 28px; padding: 3px 8px; border-radius: calc(var(--u-radius) - 2px); color: var(--u-text-muted); text-align: center; }
     .paginator a:hover { background: var(--u-bg-hover); text-decoration: none; }
-    .paginator [aria-current] { background: var(--u-bg-active); color: var(--u-text); font-weight: 500; }
+    .paginator :is([aria-current], .this-page) { background: var(--u-bg-active); color: var(--u-text); font-weight: 500; }
 
     .selection-bar {
         position: fixed;

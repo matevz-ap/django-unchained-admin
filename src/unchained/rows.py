@@ -11,6 +11,7 @@ import re
 from html import escape
 from inspect import isfunction
 
+import django
 from django.contrib import admin
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.templatetags.admin_list import (
@@ -29,6 +30,8 @@ from django.utils.html import conditional_escape
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext as _
 
+# Django 6.1 trims text, older versions only leave out text that is blank.
+TRIMS_TEXT = django.VERSION >= (6, 1)
 URL_SAFE = re.compile(r"[\w-]+", re.ASCII)
 PK_MARK = "unchainedpk"
 DATE_TYPES = (datetime.date, datetime.time)
@@ -109,7 +112,14 @@ def _field_formatter(field, empty, linked):
 
         return memoized
     if type(field) in (models.CharField, models.TextField):
-        return lambda value: (value.strip() or empty) if type(value) is str else default(value)
+
+        def text(value):
+            if type(value) is not str:
+                return default(value)
+            stripped = value.strip()
+            return (stripped if TRIMS_TEXT else value) if stripped else empty
+
+        return text
     return default
 
 
@@ -168,6 +178,8 @@ def _display(cl, name, linked):
             return empty, ""
         if type(value) is SafeString and value and not boolean:
             return value, ""
+        if isinstance(value, str) and not value.strip():
+            value = ""
         nowrap = " nowrap" if isinstance(value, DATE_TYPES) else ""
         return display_for_value(value, empty_value, boolean), nowrap
 

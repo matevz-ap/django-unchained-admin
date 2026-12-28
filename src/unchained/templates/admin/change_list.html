@@ -1,10 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% load i18n admin_urls static admin_list unchained %}
 
-{% partialdef result-count %}
-<span class="result-count" role="status">{% if cl.more_than and cl.model_admin.list_count == "on_demand" %}<button type="button" data-count title="{% translate 'Show exact count' %}" data-retry="{% translate 'Count failed. Try again' %}">{{ cl.more_than }}+ {{ cl.opts.verbose_name_plural }}</button>{% else %}{% if cl.more_than %}{{ cl.more_than }}+{% else %}{{ cl.result_count }}{% endif %} {% if cl.result_count == 1 %}{{ cl.opts.verbose_name }}{% else %}{{ cl.opts.verbose_name_plural }}{% endif %}{% endif %}</span>
-{% endpartialdef %}
-
 {% block title %}{% if cl.formset and cl.formset.errors %}{% translate "Error:" %} {% endif %}{{ block.super }}{% endblock %}
 {% block extrastyle %}{{ block.super }}{% if cl.formset %}<link rel="stylesheet" href="{% static "admin/css/widgets.css" %}" {% csp_nonce_attr %}>
 <link rel="stylesheet" href="{% static "admin/css/forms.css" %}" {% csp_nonce_attr %}>
@@ -42,10 +38,10 @@
     <header><h2 id="filter-panel-title">{% translate "Filters" %}</h2><button type="button" class="icon-button" data-close aria-label="{% translate 'Close' %}">{% icon "x" %}</button></header>
     <div class="filter-sections"></div>
     {% if rendered.panel %}<template>{% for html in rendered.panel %}{{ html }}{% endfor %}</template>{% endif %}
-    <footer>{% if clear_url %}<a href="{{ clear_url }}" class="quiet">{% icon "x" %}{% translate "Clear all filters" %}</a>{% endif %}{% partial result-count %}</footer>
+    <footer>{% if clear_url %}<a href="{{ clear_url }}" class="quiet">{% icon "x" %}{% translate "Clear all filters" %}</a>{% endif %}{% include "unchained/result_count.html" %}</footer>
   </div></dialog>
   {% endif %}{% if clear_url %}<a href="{{ clear_url }}" class="quiet">{% icon "x" %}{% translate "Clear" %}</a>{% endif %}{% endblock %}
-  {% partial result-count %}
+  {% include "unchained/result_count.html" %}
 </div>
 {% block date_hierarchy %}{% if cl.date_hierarchy %}<div {% hx_list cl %}>{% date_hierarchy cl %}</div>{% endif %}{% endblock %}
 <form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}

@@ -34,12 +34,14 @@ from .autocomplete import (
     ModelAutocomplete,
     fetch_once,
 )
+from .compat import ActionLocation, ActionLocationMixin
 from .conditions import check_conditional_fields
 from .filters import check_filters
 from .list_views import check_list_views
 from .panels import Panel, TablePanel, check_panels
 
 __all__ = [
+    "ActionLocation",
     "Autocomplete",
     "AutocompletesMixin",
     "DialogForm",
@@ -345,7 +347,7 @@ def _count_requested(request, model_admin):
     )
 
 
-class UnchainedMixin(AutocompleteViewMixin, SharedChoicesMixin):
+class UnchainedMixin(AutocompleteViewMixin, SharedChoicesMixin, ActionLocationMixin):
     # Icon name or emoji shown in the sidebar and page header.
     icon = None
     # A field name: choices, foreign key, boolean or any plain column.

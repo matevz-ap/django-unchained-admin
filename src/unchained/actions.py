@@ -15,16 +15,15 @@ from inspect import signature
 from urllib.parse import urlsplit
 
 from django import forms
-from django.contrib import admin
-from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.utils import model_format_dict
 from django.core import checks
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
-from django.utils.inspect import get_func_args
 from django.utils.translation import gettext as _
+
+from .compat import NATIVE_ACTIONS, ActionLocation, admin_action, get_location_actions
 
 DIALOG_HEADER = "X-Unchained-Dialog"  # "open" or "validate"
 CONFIRM = "_confirm"
@@ -88,7 +87,8 @@ def action(
     description_plural=None,
 ):
     """
-    Like ``admin.action``, for any ModelAdmin ("row" and "list" need unchained's).
+    Like ``admin.action``, for any ModelAdmin ("row" and "list" need unchained's,
+    and "form" does before Django 6.1).
 
     ``location`` is one or more of "selection", "form", "row" and "list". ``confirm`` is a
     question to ask first, or True. ``form`` is a form class to show first; the valid form is
@@ -127,7 +127,7 @@ def action(
             return _run_with_dialog(run, func, model_admin, request, queryset)
 
         run.unchained = options
-        return admin.action(
+        return admin_action(
             run,
             permissions=permissions,
             description=description,
@@ -176,11 +176,9 @@ def is_allowed(model_admin, request, func, obj):
 
 def get_actions(model_admin, request, location, obj=None):
     """Buttons and links available at this location, after checking permissions."""
-    if "action_location" not in get_func_args(model_admin.get_actions):
-        return []  # overridden with the signature from before Django 6.1
     names = model_format_dict(model_admin.opts)
     found = []
-    for item in model_admin.get_actions(request, action_location=location).values():
+    for item in get_location_actions(model_admin, request, location).values():
         options = get_options(item.func)
         # Without unchained's decorator, nothing would check the object when the action runs.
         if obj is not None and options is not NO_OPTIONS:
@@ -284,6 +282,8 @@ def declared_actions(model_admin):
 def check_actions(model_admin):
     """Django checks the permissions of actions for a selection only."""
     errors = []
+    if not NATIVE_ACTIONS:
+        return errors  # these versions don't know locations, so they check every action
     for name, func in declared_actions(model_admin):
         locations = getattr(func, "locations", ())
         if not any(isinstance(location, Location) for location in locations):

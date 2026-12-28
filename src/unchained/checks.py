@@ -6,6 +6,7 @@ from django.core.checks import Error, Warning, register
 
 from . import conf, icons, page_menus
 from .actions import Location, declared_actions, get_options
+from .compat import NATIVE_ACTIONS, ActionLocation, takes_location
 
 
 def _is_theme(value):
@@ -136,16 +137,38 @@ def check_app_order(app_configs, **kwargs):
 
 @register()
 def check_action_locations(app_configs, **kwargs):
-    return [
-        Warning(
-            f"The action '{name}' is for rows or the list, which {type(model_admin).__name__} "
-            f"doesn't support.",
-            hint="Use unchained.admin.ModelAdmin or UnchainedMixin.",
-            obj=type(model_admin),
-            id="unchained.W003",
-        )
-        for model_admin in admin.site._registry.values()
-        if not hasattr(model_admin, "run_location_action")
-        for name, func in declared_actions(model_admin)
-        if any(isinstance(location, Location) for location in getattr(func, "locations", ()))
-    ]
+    warnings = []
+    for model_admin in admin.site._registry.values():
+        name = type(model_admin).__name__
+        supported = hasattr(model_admin, "run_location_action")
+        if supported and takes_location(model_admin):
+            continue
+        for action, func in declared_actions(model_admin):
+            locations = getattr(func, "locations", ())
+            if supported:
+                if any(location is not ActionLocation.CHANGE_LIST for location in locations):
+                    warnings.append(
+                        Warning(
+                            f"The action '{action}' is only shown for selected rows, because "
+                            f"{name}.get_actions() doesn't take an action_location.",
+                            hint="Add action_location=ActionLocation.CHANGE_LIST to its "
+                            "arguments and pass it on to super(). ActionLocation is in "
+                            "unchained.admin.",
+                            obj=type(model_admin),
+                            id="unchained.W004",
+                        )
+                    )
+            elif any(
+                isinstance(location, Location)
+                or (location is ActionLocation.CHANGE_FORM and not NATIVE_ACTIONS)
+                for location in locations
+            ):
+                warnings.append(
+                    Warning(
+                        f"The action '{action}' is for a location that {name} doesn't support.",
+                        hint="Use unchained.admin.ModelAdmin or UnchainedMixin.",
+                        obj=type(model_admin),
+                        id="unchained.W003",
+                    )
+                )
+    return warnings

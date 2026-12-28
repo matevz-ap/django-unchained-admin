@@ -181,6 +181,20 @@ class OrderAdmin(ModelAdmin):
 - `"row"` and `"list"` need `unchained.admin.ModelAdmin`; the rest works with any. Django's own
   actions for the change form are shown as buttons, too.
 - An action on the change form doesn't save the form first.
+- Before Django 6.1, actions on the change form need unchained's `ModelAdmin` or `UnchainedMixin`.
+- If you override `get_actions()`, use the signature of Django 6.1. With only `(self, request)`,
+  actions are shown for selected rows and nowhere else (`unchained.W004`). This works in all versions:
+
+  ```python
+  from unchained.admin import ActionLocation
+
+
+  def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
+      actions = super().get_actions(request, action_location=action_location)
+      if not request.user.is_superuser:
+          actions.pop("ship", None)
+      return actions
+  ```
 - The dialog doesn't load a form's own scripts, so use plain widgets, such as
   `forms.DateInput(attrs={"type": "date"})`.
 

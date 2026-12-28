@@ -16,7 +16,7 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         team = Team.objects.create(name="Studio")
         Project.objects.create(name="Summer", team=team)
         Issue.objects.create(title="Urgent task", priority=4, blocked=True)
-        Issue.objects.create(title="Regular task", blocked=True)
+        self.issue_pk = Issue.objects.create(title="Regular task", blocked=True).pk
         self.client.force_login(get_user_model().objects.create_superuser("tester"))
 
         playwright = sync_playwright().start()
@@ -155,3 +155,10 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         expect(page.locator(f"symbol{icon}")).to_have_count(1)
         page.keyboard.press("Enter")
         page.wait_for_url("**" + reverse("admin:tasks_project_changelist"))
+
+    def test_date_picker_is_above_the_save_bar(self):
+        page = self.page
+        page.goto(self.live_server_url + f"/admin/tasks/issue/{self.issue_pk}/change/")
+        page.locator(".date-icon").first.click()
+        page.locator(".calendarbox").first.get_by_text("Today", exact=True).click()
+        expect(page.locator(".vDateField").first).not_to_have_value("")

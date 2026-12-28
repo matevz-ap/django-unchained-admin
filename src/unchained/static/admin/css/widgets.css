@@ -28,6 +28,7 @@
 
     :is(.calendarbox, .clockbox) {
         position: absolute;
+        z-index: 30; /* only in the top layer since Django 6.1 */
         width: 260px;
         margin: 0;
         padding: 10px;
