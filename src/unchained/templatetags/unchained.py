@@ -116,8 +116,12 @@ def app_model_icon(context, app_label, model_name):
     Name of a model's icon. Takes labels rather than the class, because the template
     engine would call (instantiate) a class passed as an argument.
     """
-    model = apps.get_model(app_label, model_name)
     registry = nav.get_admin_site(_request(context))._registry
+    try:
+        model = apps.get_model(app_label, model_name)
+    except LookupError:  # registered with a stand-in for a model, like that of django-constance
+        label = f"{app_label}.{model_name}".lower()
+        model = next(model for model in registry if model._meta.label_lower == label)
     return conf.model_icon(model, registry.get(model))
 
 
@@ -143,6 +147,8 @@ def page_menu(context):
         return {}
     obj = context.get("original") or context.get("object")
     opts = context.get("opts")
+    if not hasattr(opts, "model"):
+        opts = None  # a stand-in for a model's options, like that of django-constance
     if opts and not isinstance(obj, opts.model):
         obj = None
     return page_menus.get_menu(request, context.get("available_apps") or [], opts, obj)
@@ -320,6 +326,8 @@ def list_totals(context, cl):
     model_admin = cl.model_admin
     if cl.is_popup or not hasattr(model_admin, "get_list_totals"):
         return []
+    if not hasattr(cl, "get_totals_queryset"):
+        return []  # a plain ModelAdmin with a method of the same name, or its own ChangeList
     # Overriding only get_list_totals() is enough, so list_totals may be empty.
     request = _request(context)
     totals = model_admin.get_list_totals(request, cl.get_totals_queryset(request))

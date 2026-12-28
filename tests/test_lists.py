@@ -5,6 +5,7 @@ from unittest import mock
 
 from django.contrib import admin
 from django.contrib.admin.templatetags import admin_list
+from django.contrib.admin.views.main import ChangeList
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db import connection
@@ -24,6 +25,7 @@ from unchained import rows
 from unchained.admin import (
     ModelAdmin,
 )
+from unchained.templatetags.unchained import list_totals
 
 from .base import AdminTestCase
 
@@ -171,6 +173,18 @@ class TotalsTests(AdminTestCase):
         self.assertEqual(
             self.totals("?status__exact=todo"), {"Shown": "<b>2</b>", "Raw": "&lt;i&gt;"}
         )
+
+    def test_change_lists_without_totals_support(self):
+        def get_list_totals(model_admin, request, queryset):
+            raise AssertionError("not called")
+
+        self.patch(get_list_totals=get_list_totals, get_changelist=lambda *args: ChangeList)
+        self.assertEqual(self.totals(), {})
+        plain = type("Plain", (admin.ModelAdmin,), {"get_list_totals": get_list_totals})
+        request = RequestFactory().get("/")
+        request.user = self.user
+        cl = plain(Team, admin.site).get_changelist_instance(request)
+        self.assertEqual(list_totals({"request": request}, cl), [])
 
     def test_absent_without_totals_and_in_popups(self):
         self.assertNotIn('class="totals"', self.get(self.url + "?_popup=1"))

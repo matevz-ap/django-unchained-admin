@@ -213,6 +213,15 @@ class ActionTests(AdminTestCase):
         self.issue.refresh_from_db()
         self.assertEqual(self.issue.title, "Noted")
 
+    def test_render_change_form_takes_positional_arguments(self):
+        def render(model_admin, request, context, add=False, change=False, form_url="", obj=None):
+            return super(IssueAdmin, model_admin).render_change_form(
+                request, context, add, change, form_url, obj
+            )
+
+        with mock.patch.object(IssueAdmin, "render_change_form", render, create=True):
+            self.assertIn('value="mark_done"', self.get(self.form_url))
+
     def test_change_form_action_requests(self):
         def post(status, **data):
             data = {"CHANGE_FORM-action": "mark_done", "_selected_action": self.issue.pk, **data}

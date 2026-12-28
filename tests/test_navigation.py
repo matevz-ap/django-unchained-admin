@@ -2,6 +2,7 @@ import re
 from html import unescape
 from unittest import mock
 
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.template import Context, Template
@@ -315,6 +316,29 @@ class PageMenuTests(AdminTestCase):
             with self.subTest(query=query):
                 form = self.client.get(url, query).context["adminform"].form
                 self.assertEqual(form.initial.get("project"), project)
+
+    def test_registered_without_being_a_model(self):
+        """Like the settings page of django-constance."""
+
+        class Options:
+            app_label, label_lower = "constance", "constance.config"
+
+        class Config:
+            _meta = Options()
+
+        icon = Template('{% load unchained %}{% app_model_icon "constance" "Config" %}')
+        config = {"ICONS": {"constance.Config": "settings"}}
+        with (
+            mock.patch.dict(admin.site._registry, {Config: None}),
+            override_settings(UNCHAINED=config),
+        ):
+            self.assertEqual(icon.render(Context()), "settings")
+
+        request = RequestFactory().get("/")
+        request.user = self.user
+        template = Template("{% load unchained %}{% page_menu as menu %}[{{ menu.title }}]")
+        context = {"request": request, "opts": Options()}
+        self.assertEqual(template.render(Context(context)), "[]")
 
     def test_permissions(self):
         clerk = get_user_model().objects.create_user("clerk", password="x", is_staff=True)

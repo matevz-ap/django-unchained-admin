@@ -1,5 +1,6 @@
 import datetime
 import re
+from contextlib import contextmanager
 from unittest import mock
 
 from django.contrib import admin
@@ -8,13 +9,15 @@ from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test import RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
+from django.urls import path, reverse
 from django.utils import timezone
 from tasks.admin import (
     CommentInline,
     IssueAdmin,
+    LabelAdmin,
     ProjectAutocomplete,
     RegionAutocomplete,
+    TeamAdmin,
 )
 from tasks.models import Issue, Label, Project, Team
 
@@ -22,12 +25,14 @@ from unchained.admin import (
     Autocomplete,
     ModelAutocomplete,
     TabularInline,
+    UnchainedMixin,
 )
 from unchained.filters import (
     AutocompleteFilter,
     MultipleChoiceFilter,
     RangeFilter,
     TextFilter,
+    check_filters,
 )
 
 from .base import AdminTestCase
@@ -206,7 +211,10 @@ class AutocompleteTests(AdminTestCase):
             ({"autocompletes": {"region": str}}, ["unchained.E004"]),
             ({"autocompletes": {"region": NoSearchFields}}, ["unchained.E004"]),
             ({"autocompletes": {"region": Mine}}, []),
+            ({"autocompletes": {"comments": Mine}}, ["unchained.E004"]),
             ({"list_filter": [("title", AutocompleteFilter)]}, ["unchained.E004"]),
+            # The model that points here has no admin with search_fields.
+            ({"list_filter": [("comments", AutocompleteFilter)]}, ["unchained.E004"]),
             ({"list_filter": [("project__nope", AutocompleteFilter)]}, ["unchained.E005"]),
         ):
             with self.subTest(attrs=attrs):
@@ -258,6 +266,65 @@ class FilterTests(AdminTestCase):
         self.assertEqual(self.summary(html, "project"), "Launch +1")
         found, html = self.titles("project__isnull=True")
         self.assertEqual((found, self.summary(html, "project")), ([1], "No project"))
+
+    @contextmanager
+    def registered(self, model, base, list_filter):
+        """The demo's plain admin class with a filter that needs unchained's ModelAdmin."""
+        cls = type(base.__name__, (UnchainedMixin, base), {"list_filter": list_filter})
+        model_admin = cls(model, admin.site)
+        with mock.patch.dict(admin.site._registry, {model: model_admin}):
+            urls = type("Urls", (), {"urlpatterns": [path("admin/", admin.site.urls)]})
+            with override_settings(ROOT_URLCONF=urls):
+                yield model_admin
+
+    def test_autocomplete_of_a_reverse_relation(self):
+        class Several(AutocompleteFilter):
+            multiple = True
+
+        beta = Team.objects.create(name="Beta")
+        Team.objects.create(name="Empty")
+        third = Project.objects.create(name="Third", team=beta)
+        url = reverse("admin:tasks_team_changelist")
+
+        def teams(query=""):
+            html = self.get(f"{url}?{query}")
+            return re.findall(r">(Alpha|Beta|Empty)</a>", html), html
+
+        with self.registered(Team, TeamAdmin, [("projects", Several)]) as team_admin:
+            name = "projects__id__exact"
+            found, html = teams(f"{name}={self.project.pk}")
+            self.assertEqual(found, ["Alpha"])
+            self.assertEqual(self.summary(html, "project"), "Launch")
+            # A team with two of the projects is listed once.
+            query = "&".join(f"{name}={p.pk}" for p in (self.project, self.other, third))
+            self.assertEqual(teams(query)[0], ["Alpha", "Beta"])
+            self.assertEqual(teams("projects__isnull=True")[0], ["Empty"])
+
+            data_url = re.search(r'<u-combobox[^>]* data-url="([^"]+)"', html)[1]
+            results = self.client.get(data_url, {"term": "thi"}).json()["results"]
+            self.assertEqual([(r["id"], r["text"]) for r in results], [(str(third.pk), "Third")])
+
+            self.assertEqual(team_admin.check(), [])
+            plain = type("Plain", (admin.ModelAdmin,), {"list_filter": team_admin.list_filter})
+            self.assertEqual(
+                [e.id for e in check_filters(plain(Team, admin.site))], ["unchained.E005"]
+            )
+
+            staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+            staff.user_permissions.add(Permission.objects.get(codename="view_team"))
+            self.client.force_login(staff)
+            self.assertEqual(self.client.get(data_url).status_code, 403)
+
+    def test_autocomplete_of_a_reverse_many_to_many(self):
+        label = Label.objects.create(name="Bug")
+        Label.objects.create(name="Unused")
+        self.issues[0].labels.add(label)
+        name = Issue._meta.get_field("labels").related_query_name()
+        with self.registered(Label, LabelAdmin, [(name, AutocompleteFilter)]):
+            url = reverse("admin:tasks_label_changelist")
+            html = self.get(f"{url}?{name}__id__exact={self.issues[0].pk}")
+        self.assertIn(">Bug</a>", html)
+        self.assertNotIn(">Unused</a>", html)
 
     def test_selected_labels_respect_both_querysets(self):
         project = Project.objects.create(name="Out of scope", team=self.team)

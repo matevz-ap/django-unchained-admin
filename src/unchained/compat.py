@@ -149,9 +149,13 @@ class ActionLocationMixin:
                     return response or HttpResponseRedirect(request.get_full_path())
             return super()._changeform_view(request, object_id, form_url, extra_context)
 
-        def render_change_form(self, request, context, add=False, change=False, **kwargs):
+        def render_change_form(
+            self, request, context, add=False, change=False, form_url="", obj=None
+        ):
             location = ActionLocation.CHANGE_FORM
             if not add and get_location_actions(self, request, location):
                 form = self._location_action_form(request, location)
                 context |= {"action_form": form, "media": context["media"] + form.media}
-            return super().render_change_form(request, context, add=add, change=change, **kwargs)
+            return super().render_change_form(
+                request, context, add=add, change=change, form_url=form_url, obj=obj
+            )

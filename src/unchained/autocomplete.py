@@ -130,7 +130,10 @@ class Autocomplete:
 
 
 class ModelAutocomplete(Autocomplete):
-    """Searches the model a foreign key or many-to-many field points to."""
+    """
+    Searches the model a foreign key or many-to-many field points to. In a filter, the field may
+    also be a reverse relation, which searches the model that points here.
+    """
 
     request = None
     # Like ModelAdmin.search_fields. Defaults to those of the related model's admin.
@@ -169,7 +172,8 @@ class ModelAutocomplete(Autocomplete):
             queryset = related.get_queryset(request)
         else:
             queryset = self.model._default_manager.all()
-        queryset = queryset.complex_filter(self.field.get_limit_choices_to())
+        if not isinstance(self.field, models.ForeignObjectRel):
+            queryset = queryset.complex_filter(self.field.get_limit_choices_to())
         return self.get_queryset(request, queryset, values)
 
     def search(self, request, term, values):
@@ -214,7 +218,8 @@ class ModelAutocomplete(Autocomplete):
         return self._cache[key]
 
     def check(self):
-        if not isinstance(self.field, (models.ForeignKey, models.ManyToManyField)):
+        relations = (models.ForeignKey, models.ManyToManyField, models.ForeignObjectRel)
+        if not isinstance(self.field, relations):
             return [self._error("needs a foreign key or many-to-many field.")]
         if self.search_fields is None and not getattr(self.related_admin, "search_fields", None):
             return [
@@ -284,7 +289,8 @@ class ComboboxMixin:
         source = self.autocomplete
         data = {
             "data-url": self.get_url(),
-            "data-label": str(self.field.verbose_name),
+            # Reverse relations have no verbose_name.
+            "data-label": str(getattr(self.field, "verbose_name", self.field.name)),
             "data-empty": _("No matches"),
             "data-error": _("Couldn’t load the results."),
             "data-clear": _("Clear"),
@@ -368,7 +374,9 @@ class AutocompletesMixin:
             except FieldDoesNotExist:
                 message = f"refers to '{name}', which is not a field of '{self.opts.label}'."
             else:
-                if isinstance(cls, type) and issubclass(cls, Autocomplete):
+                if isinstance(field, models.ForeignObjectRel):
+                    message = f"refers to '{name}', a reverse relation, which forms don't have."
+                elif isinstance(cls, type) and issubclass(cls, Autocomplete):
                     errors += cls(self, field).check()
                 else:
                     message = f"contains {cls!r}, which is not an Autocomplete class."
@@ -412,8 +420,11 @@ class AutocompleteViewMixin(AutocompletesMixin):
         elif scope == FILTER_SCOPE:
             for item in self.get_list_filter(request):
                 if isinstance(item, (tuple, list)) and item[0] == field_name:
-                    if cls := getattr(item[1], "autocomplete", None):
-                        field = get_fields_from_path(self.model, field_name)[-1]
+                    field = get_fields_from_path(self.model, field_name)[-1]
+                    cls = getattr(item[1], "autocomplete", False)
+                    if cls is None and isinstance(field, models.ForeignObjectRel):
+                        cls = ModelAutocomplete  # Django's view doesn't support these
+                    if cls:
                         autocomplete = cls(self, field)
         else:
             for cls in dict.fromkeys([*self.inlines, *self.get_inlines(request, None)]):

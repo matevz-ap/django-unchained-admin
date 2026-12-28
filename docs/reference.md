@@ -400,6 +400,9 @@ class IssueAdmin(ModelAdmin):
     ]
 ```
 
+An `AutocompleteFilter` also works from the other side of a relation, for example
+`("orders", AutocompleteFilter)` lists the customers of an order. This needs `unchained.admin.ModelAdmin`.
+
 An active autocomplete filter still limits results and bulk actions when a user cannot browse
 the related model. They can clear the filter without seeing the related choices.
 

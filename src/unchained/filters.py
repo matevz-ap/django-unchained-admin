@@ -1,6 +1,7 @@
 """
 Change list filters with a form, for ``list_filter = [("field", SomeFilter)]``. They work with
-any ModelAdmin; only an ``AutocompleteFilter`` with a class of its own needs unchained's.
+any ModelAdmin; only an ``AutocompleteFilter`` with a class of its own, or for a reverse relation,
+needs unchained's.
 """
 
 import datetime
@@ -153,7 +154,8 @@ class EmptyLinkMixin:
 class AutocompleteFilter(EmptyLinkMixin, FormFilter):
     """
     Searches instead of listing every related object, which are not even loaded. Without
-    ``autocomplete``, the related model's admin needs ``search_fields``.
+    ``autocomplete``, the related model's admin needs ``search_fields``. The field may also be a
+    reverse relation: the name of a foreign key's or many-to-many field's other side.
     """
 
     # An Autocomplete class of your own. With one, the field doesn't have to be a relation.
@@ -167,6 +169,8 @@ class AutocompleteFilter(EmptyLinkMixin, FormFilter):
         self.source.request = request
         self.restricted = not self.source.has_permission(request)
         super().__init__(field, request, params, model, model_admin, field_path)
+        if isinstance(field, models.ForeignObjectRel):
+            self.title = field.related_model._meta.verbose_name  # like Django's own filter
 
     @property
     def media(self):
@@ -178,7 +182,7 @@ class AutocompleteFilter(EmptyLinkMixin, FormFilter):
 
     def render_form(self):
         url = None
-        if self.autocomplete:
+        if self.autocomplete or isinstance(self.field, models.ForeignObjectRel):
             opts = self.model_admin.opts
             url = reverse(
                 f"admin:{opts.app_label}_{opts.model_name}_autocomplete",
@@ -391,7 +395,9 @@ def check_filters(model_admin):
         else:
             if not (isinstance(source, type) and issubclass(source, Autocomplete)):
                 message = f"has autocomplete {source!r}, which is not an Autocomplete class."
-            elif cls.autocomplete and not isinstance(model_admin, AutocompleteViewMixin):
+            elif (
+                cls.autocomplete or isinstance(field, models.ForeignObjectRel)
+            ) and not isinstance(model_admin, AutocompleteViewMixin):
                 message = "needs 'unchained.admin.ModelAdmin' for its autocomplete."
             else:
                 errors += source(model_admin, field).check()
