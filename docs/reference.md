@@ -135,6 +135,26 @@ class OrderAdmin(admin.ModelAdmin):
 `data-color` takes the [group colors](#grouped-lists); without it, a badge is gray. For anything else,
 add your own classes in a stylesheet listed in `STYLES`.
 
+### Fields that save themselves
+
+The theme includes [htmx](https://htmx.org), so a column can show a field that saves when it changes:
+
+```python
+    @admin.display(description="Rating")
+    def rating(self, obj):
+        return format_html(
+            '<input type="number" name="rating" value="{}" hx-post="{}" hx-swap="none">',
+            obj.rating,
+            reverse("order_rating", args=[obj.pk]),
+        )
+```
+
+The request has the field's own value, its `hx-vals` and the fields in its `hx-include`. The other rows
+and the selection are left out, unlike in other forms, where htmx sends every field. To send them all,
+add `hx-include="closest form"`.
+
+For the same in a form of your own, add `data-own-values` to the `<form>`.
+
 ## Actions
 
 `unchained.admin.action` is Django's `@admin.action` with more places to show an action in, an icon,

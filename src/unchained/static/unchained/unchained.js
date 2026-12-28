@@ -263,6 +263,20 @@
         }
     });
 
+    /* ---- htmx: fields in a list send their own value, not every row's ---- */
+    let collectFormData;
+    htmx.registerExtension("unchained", {
+        init(api) { collectFormData = api.collectFormData; },
+        htmx_config_request(field, { ctx }) {
+            const { form } = ctx.request;
+            if (field === form || !form?.matches("[data-own-values]")) return;
+            // Without a form, htmx collects the field and its hx-include.
+            const body = collectFormData(field, null);
+            for (const [name, value] of Object.entries({ ...ctx.vals, ...ctx.values })) body.set(name, value);
+            ctx.request.body = body;
+        },
+    });
+
     /* ---- Row selection and the floating action bar ---- */
     const list = () => document.getElementById("changelist-form");
     const boxes = () => [...(list()?.querySelectorAll("input.action-select") ?? [])];

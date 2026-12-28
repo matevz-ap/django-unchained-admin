@@ -1,11 +1,14 @@
 """Optional Chromium tests. The Django test runner supplies a temporary database and server."""
 
+from functools import partial
 from unittest import mock
+from urllib.parse import parse_qsl
 
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings
 from django.urls import reverse
+from django.utils.html import format_html
 from playwright.sync_api import expect, sync_playwright
 from tasks.admin import IssueAdmin
 from tasks.models import Issue, Project, Team
@@ -87,6 +90,48 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         self.assertTrue(page.evaluate(check))
         page.locator('[name="_save"]').click()
         expect(page.locator(".messagelist")).to_contain_text("changed successfully")
+
+    def test_list_field_sends_only_its_own_value(self):
+        def rating(model_admin, obj):
+            return format_html(
+                '<select name="rating" aria-label="{0}" hx-post="/rate/" hx-swap="none">'
+                "<option>1</option><option>5</option></select>"
+                '<button type="button" name="toggle" value="on" hx-post="/rate/" hx-swap="none"'
+                """ hx-vals='{{"pk": "{1}"}}' hx-include="previous select">Rate {0}</button>"""
+                '<input name="note" aria-label="Note {0}" value="{1}" hx-post="/rate/"'
+                ' hx-swap="none" hx-include="closest form">',
+                obj.title,
+                obj.pk,
+            )
+
+        page = self.page
+        page.route("**/rate/", lambda route: route.fulfill(status=204))
+
+        def sent(action):
+            with page.expect_request("**/rate/") as request:
+                action()
+            return parse_qsl(request.value.post_data)
+
+        columns = [*IssueAdmin.list_display, "rating"]
+        with (
+            mock.patch.object(IssueAdmin, "rating", rating, create=True),
+            mock.patch.object(IssueAdmin, "list_display", columns),
+        ):
+            page.goto(self.url)
+            page.locator("#action-toggle").check()
+            for title in ("Urgent task", "Regular task"):
+                field = page.get_by_role("combobox", name=title, exact=True)
+                self.assertEqual(sent(partial(field.select_option, "5")), [("rating", "5")])
+            page.get_by_role("combobox", name="Urgent task", exact=True).select_option("1")
+            button = page.get_by_role("button", name="Rate Regular task")
+            self.assertCountEqual(
+                sent(button.click), [("toggle", "on"), ("rating", "5"), ("pk", str(self.issue_pk))]
+            )
+            note = page.get_by_label("Note Regular task")
+            note.fill("x")
+            names = [name for name, _ in sent(lambda: note.press("Tab"))]
+            self.assertEqual(names.count("rating"), 2)
+            self.assertEqual(names.count("_selected_action"), 2)
 
     def test_mobile_filter_panel(self):
         page = self.page
