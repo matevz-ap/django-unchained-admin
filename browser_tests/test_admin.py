@@ -99,6 +99,13 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         expect(page.get_by_role("link", name="Urgent task")).to_be_visible()
         expect(page.get_by_role("link", name="Regular task")).to_have_count(0)
 
+    def test_wide_list_scrolls_inside_the_page(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        wider = "element => element.scrollWidth > element.clientWidth"
+        self.assertTrue(page.locator(".results").evaluate(wider))
+        self.assertFalse(page.locator("html").evaluate(wider))
+
     @mock.patch.multiple(IssueAdmin, list_count="on_demand", list_per_page=1)
     def test_exact_count_keeps_selection_and_resets_after_filtering(self):
         page = self.page

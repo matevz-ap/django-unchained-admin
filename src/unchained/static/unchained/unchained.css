@@ -628,7 +628,8 @@
         background: color-mix(in srgb, var(--color, var(--u-gray)) 15%, transparent);
     }
 
-    .results { overflow-x: auto; }
+    /* Positioned so that hidden labels in the table scroll with it and don't widen the page. */
+    .results { position: relative; overflow-x: auto; }
     #result_list { width: 100%; }
     #result_list :is(th, td) { height: var(--u-row-height); padding: 4px 12px; border-bottom: 1px solid var(--u-border); text-align: start; }
     #result_list :is(th, td):first-child { padding-inline-start: var(--u-gutter); }

@@ -418,6 +418,35 @@ To add the number of rows to each filter choice, use Django's `show_facets = adm
 For one of your own, extend `FormFilter`: return the lookups it uses from `get_parameters()`, and
 render inputs with those names in `form_template`, where the filter is `filter`.
 
+For a parameter that isn't a field lookup, there are `SimpleAutocompleteFilter`, `SimpleTextFilter`
+and `SimpleMultipleChoiceFilter`. They work like Django's `SimpleListFilter`, but with a form instead
+of a link for each choice:
+
+```python
+from unchained.filters import SimpleAutocompleteFilter, SimpleTextFilter
+
+
+class NotInProject(SimpleAutocompleteFilter):
+    title = "not in project"
+    parameter_name = "not_in_project"
+    model = Project  # its admin needs search_fields
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.exclude(project=self.value())
+
+
+class IssueAdmin(ModelAdmin):
+    list_filter = [NotInProject]
+```
+
+- `value()` is the text, or the primary key as text, and `None` if there is nothing to filter by.
+  With `multiple = True`, and in a `SimpleMultipleChoiceFilter`, it is a list.
+- A `SimpleAutocompleteFilter` needs `unchained.admin.ModelAdmin`. It also takes an `autocomplete`
+  class, with `model` if that is a `ModelAutocomplete`.
+- A `SimpleMultipleChoiceFilter` has a checkbox for each of its `lookups()`.
+- For other inputs, extend `SimpleFormFilter` and set `form_template`.
+
 ## Saved views
 
 `list_views` adds links above a list, for filters you use often. They cost no extra queries:

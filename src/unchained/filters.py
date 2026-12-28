@@ -2,6 +2,10 @@
 Change list filters with a form, for ``list_filter = [("field", SomeFilter)]``. They work with
 any ModelAdmin; only an ``AutocompleteFilter`` with a class of its own, or for a reverse relation,
 needs unchained's.
+
+The ``Simple`` ones are like Django's ``SimpleListFilter``: for ``list_filter = [SomeFilter]``, with
+a ``parameter_name`` and ``queryset()`` of your own. ``SimpleAutocompleteFilter`` needs unchained's
+ModelAdmin.
 """
 
 import datetime
@@ -22,6 +26,7 @@ from . import conf
 from .autocomplete import (
     COMBOBOX_MEDIA,
     FILTER_SCOPE,
+    PARAMETER_SCOPE,
     Autocomplete,
     AutocompleteViewMixin,
     Combobox,
@@ -35,39 +40,34 @@ __all__ = [
     "FormFilter",
     "MultipleChoiceFilter",
     "RangeFilter",
+    "SimpleAutocompleteFilter",
+    "SimpleFormFilter",
+    "SimpleMultipleChoiceFilter",
+    "SimpleTextFilter",
     "TextFilter",
 ]
 
 
-class FormFilter(admin.FieldListFilter):
-    """
-    Base class. ``get_parameters()`` names the query string parameters, which are ordinary
-    field lookups, and ``render_form()`` returns the inputs for them.
-    """
+def _drop_empty(params, name):
+    """Inputs left empty are part of the query string, but they don't filter."""
+    if name in params:
+        if values := [v for v in params[name] if v.strip()]:
+            params[name] = values
+        else:
+            del params[name]
+
+
+def _summarize(labels):
+    return f"{labels[0]} +{len(labels) - 1}" if len(labels) > 1 else "".join(labels)
+
+
+class FormMixin:
+    """The form in a filter's menu. ``parameters`` are the names of its inputs."""
 
     template = "unchained/form_filter.html"
     form_template = None
     # Whether the form has a button. Without one, a script has to submit it.
     submit_button = True
-
-    def __init__(self, field, request, params, model, model_admin, field_path):
-        self.field = field
-        self.field_path = field_path
-        self.model_admin = model_admin
-        self.parameters = self.get_parameters()
-        for name in self.parameters:
-            # Inputs left empty are part of the query string, but they don't filter.
-            if name in params and not (values := [v for v in params[name] if v.strip()]):
-                del params[name]
-            elif name in params:
-                params[name] = values
-        super().__init__(field, request, params, model, model_admin, field_path)
-
-    def get_parameters(self):
-        raise NotImplementedError
-
-    def expected_parameters(self):
-        return self.parameters
 
     def get_values(self, name):
         return self.used_parameters.get(name, [])
@@ -103,6 +103,64 @@ class FormFilter(admin.FieldListFilter):
             }
 
 
+class FormFilter(FormMixin, admin.FieldListFilter):
+    """
+    Base class. ``get_parameters()`` names the query string parameters, which are ordinary
+    field lookups, and ``render_form()`` returns the inputs for them.
+    """
+
+    def __init__(self, field, request, params, model, model_admin, field_path):
+        self.field = field
+        self.field_path = field_path
+        self.model_admin = model_admin
+        self.parameters = self.get_parameters()
+        for name in self.parameters:
+            _drop_empty(params, name)
+        super().__init__(field, request, params, model, model_admin, field_path)
+
+    def get_parameters(self):
+        raise NotImplementedError
+
+    def expected_parameters(self):
+        return self.parameters
+
+
+class SimpleFormFilter(FormMixin, admin.SimpleListFilter):
+    """
+    Base class for a parameter that isn't a field lookup. Define ``title``, ``parameter_name`` and
+    ``queryset()``, where ``value()`` is the text that was entered, or None.
+    """
+
+    # Whether value() is a list, which is empty without any values.
+    multiple = False
+
+    def __init__(self, request, params, model, model_admin):
+        self.model_admin = model_admin
+        self.lookup = self.parameter_name
+        self.parameters = [self.parameter_name]
+        _drop_empty(params, self.parameter_name)
+        values = params.get(self.parameter_name)
+        super().__init__(request, params, model, model_admin)
+        if values:
+            self.used_parameters[self.parameter_name] = values  # Django only keeps the last one
+
+    def lookups(self, request, model_admin):
+        return ()
+
+    def has_output(self):
+        return True
+
+    def get_values(self, name):
+        value = self.used_parameters.get(name)
+        if value is None:
+            return []
+        return value if isinstance(value, list) else [value]  # Django sets one to count facets
+
+    def value(self):
+        values = self.get_values(self.parameter_name)
+        return values if self.multiple else self.get_value(self.parameter_name) or None
+
+
 class EmptyLinkMixin:
     """A link to the rows without a value, for fields that can be empty."""
 
@@ -132,8 +190,7 @@ class EmptyLinkMixin:
             return _("Filtered")
         if self.get_value(self.isnull):
             return self.empty_label
-        labels = self.get_selected_labels()
-        return f"{labels[0]} +{len(labels) - 1}" if len(labels) > 1 else "".join(labels)
+        return _summarize(self.get_selected_labels())
 
     @property
     def empty_label(self):
@@ -151,26 +208,14 @@ class EmptyLinkMixin:
             }
 
 
-class AutocompleteFilter(EmptyLinkMixin, FormFilter):
-    """
-    Searches instead of listing every related object, which are not even loaded. Without
-    ``autocomplete``, the related model's admin needs ``search_fields``. The field may also be a
-    reverse relation: the name of a foreign key's or many-to-many field's other side.
-    """
+class ComboboxFormMixin:
+    """A search box for ``lookup``, with the suggestions of ``source``."""
 
-    # An Autocomplete class of your own. With one, the field doesn't have to be a relation.
+    # An Autocomplete class of your own.
     autocomplete = None
     # Match any of several values.
     multiple = False
     submit_button = False
-
-    def __init__(self, field, request, params, model, model_admin, field_path):
-        self.source = (self.autocomplete or ModelAutocomplete)(model_admin, field)
-        self.source.request = request
-        self.restricted = not self.source.has_permission(request)
-        super().__init__(field, request, params, model, model_admin, field_path)
-        if isinstance(field, models.ForeignObjectRel):
-            self.title = field.related_model._meta.verbose_name  # like Django's own filter
 
     @property
     def media(self):
@@ -180,16 +225,11 @@ class AutocompleteFilter(EmptyLinkMixin, FormFilter):
         values = self.get_values(self.lookup)
         return list(self.source.get_labels(values).values()) if values else []
 
+    def get_url(self):
+        """Where the suggestions come from. None is Django's own view."""
+
     def render_form(self):
-        url = None
-        if self.autocomplete or isinstance(self.field, models.ForeignObjectRel):
-            opts = self.model_admin.opts
-            url = reverse(
-                f"admin:{opts.app_label}_{opts.model_name}_autocomplete",
-                args=(f"{FILTER_SCOPE}.{self.field_path}",),
-                current_app=self.model_admin.admin_site.name,
-            )
-        widget = (ComboboxMultiple if self.multiple else Combobox)(self.source, url)
+        widget = (ComboboxMultiple if self.multiple else Combobox)(self.source, self.get_url())
         widget.combobox_attrs = {
             "data-inline": True,
             "data-label": str(self.title),
@@ -201,10 +241,108 @@ class AutocompleteFilter(EmptyLinkMixin, FormFilter):
         return widget.render(self.lookup, values, {"id": f"filter-{self.lookup}"})
 
 
-class MultipleChoiceFilter(EmptyLinkMixin, FormFilter):
-    """Checkboxes: rows that match any of the checked choices. For choices and relations."""
+class AutocompleteFilter(ComboboxFormMixin, EmptyLinkMixin, FormFilter):
+    """
+    Searches instead of listing every related object, which are not even loaded. Without
+    ``autocomplete``, the related model's admin needs ``search_fields``. The field may also be a
+    reverse relation: the name of a foreign key's or many-to-many field's other side. With an
+    ``autocomplete``, it doesn't have to be a relation.
+    """
+
+    def __init__(self, field, request, params, model, model_admin, field_path):
+        self.source = (self.autocomplete or ModelAutocomplete)(model_admin, field)
+        self.source.request = request
+        self.restricted = not self.source.has_permission(request)
+        super().__init__(field, request, params, model, model_admin, field_path)
+        if isinstance(field, models.ForeignObjectRel):
+            self.title = field.related_model._meta.verbose_name  # like Django's own filter
+
+    def get_url(self):
+        if not self.autocomplete and not isinstance(self.field, models.ForeignObjectRel):
+            return None
+        opts = self.model_admin.opts
+        return reverse(
+            f"admin:{opts.app_label}_{opts.model_name}_autocomplete",
+            args=(f"{FILTER_SCOPE}.{self.field_path}",),
+            current_app=self.model_admin.admin_site.name,
+        )
+
+
+class SimpleAutocompleteFilter(ComboboxFormMixin, SimpleFormFilter):
+    """
+    Searches the objects of ``model``, whose admin needs ``search_fields`` unless there is an
+    ``autocomplete``. ``value()`` is a primary key as text, or a list with ``multiple``.
+    """
+
+    model = None
+
+    def __init__(self, request, params, model, model_admin):
+        self.source = self.get_source(model_admin)
+        self.source.request = request
+        self.restricted = not self.source.has_permission(request)
+        super().__init__(request, params, model, model_admin)
+        if self.model:
+            for value in self.get_values(self.parameter_name):
+                try:
+                    self.source.field.to_python(value)
+                except ValidationError as error:
+                    raise IncorrectLookupParameters(error) from error
+
+    @classmethod
+    def get_source(cls, model_admin):
+        """The Autocomplete, for a field that no model has."""
+        if cls.model:
+            field = models.ForeignKey(cls.model, models.DO_NOTHING)
+        elif cls.autocomplete:
+            field = models.CharField()
+        else:
+            raise ImproperlyConfigured(
+                f"The list filter '{cls.__name__}' must define 'model' or 'autocomplete'."
+            )
+        field.set_attributes_from_name(cls.parameter_name)
+        return (cls.autocomplete or ModelAutocomplete)(model_admin, field)
+
+    def has_output(self):
+        # Without output, Django would discard an active filter's query too.
+        return bool(self.used_parameters) or not self.restricted
+
+    def get_summary(self):
+        return _("Filtered") if self.restricted else _summarize(self.get_selected_labels())
+
+    def get_url(self):
+        return self.model_admin.get_autocomplete_url(f"{PARAMETER_SCOPE}.{self.parameter_name}")
+
+
+class CheckboxesMixin:
+    """Checkboxes for ``options``, a list of (value, label)."""
 
     form_template = "unchained/multiple_choice_filter.html"
+
+    def get_selected_labels(self):
+        values = self.get_values(self.lookup)
+        return [str(label) for value, label in self.options if str(value) in values]
+
+    def choices(self, changelist):
+        self.counts = self.get_facet_queryset(changelist) if changelist.add_facets else {}
+        yield from super().choices(changelist)
+
+    def get_form_context(self):
+        values = self.get_values(self.lookup)
+        return {
+            "options": [
+                {
+                    "value": str(value),  # not localized by the template
+                    "label": label,
+                    "checked": str(value) in values,
+                    "count": self.counts.get(f"{i}__c"),
+                }
+                for i, (value, label) in enumerate(self.options)
+            ]
+        }
+
+
+class MultipleChoiceFilter(CheckboxesMixin, EmptyLinkMixin, FormFilter):
+    """Checkboxes: rows that match any of the checked choices. For choices and relations."""
 
     def __init__(self, field, request, params, model, model_admin, field_path):
         if field.flatchoices:
@@ -233,33 +371,32 @@ class MultipleChoiceFilter(EmptyLinkMixin, FormFilter):
     def has_output(self):
         return bool(self.used_parameters) or len(self.options) > 1
 
-    def get_selected_labels(self):
-        values = self.get_values(self.lookup)
-        return [str(label) for value, label in self.options if str(value) in values]
-
     def get_facet_counts(self, pk_attname, filtered_qs):
         return {
             f"{i}__c": models.Count(pk_attname, filter=models.Q(**{self.lookup: value}))
             for i, (value, _label) in enumerate(self.options)
         }
 
-    def choices(self, changelist):
-        self.counts = self.get_facet_queryset(changelist) if changelist.add_facets else {}
-        yield from super().choices(changelist)
 
-    def get_form_context(self):
-        values = self.get_values(self.lookup)
-        return {
-            "options": [
-                {
-                    "value": str(value),  # not localized by the template
-                    "label": label,
-                    "checked": str(value) in values,
-                    "count": self.counts.get(f"{i}__c"),
-                }
-                for i, (value, label) in enumerate(self.options)
-            ]
-        }
+class SimpleMultipleChoiceFilter(CheckboxesMixin, SimpleFormFilter):
+    """Checkboxes for the choices of ``lookups()``. ``value()`` is a list of the checked ones."""
+
+    multiple = True
+
+    def __init__(self, request, params, model, model_admin):
+        super().__init__(request, params, model, model_admin)
+        # Counting facets passes these to queryset(), as the same text as in the query string.
+        self.lookup_choices = [(str(value), label) for value, label in self.lookup_choices]
+
+    @property
+    def options(self):
+        return self.lookup_choices
+
+    def has_output(self):
+        return bool(self.used_parameters) or bool(self.options)
+
+    def get_summary(self):
+        return _summarize(self.get_selected_labels())
 
 
 class RangeFilter(FormFilter):
@@ -330,20 +467,27 @@ class RangeFilter(FormFilter):
         }
 
 
-class TextFilter(FormFilter):
-    """Rows whose field contains a text."""
-
+class TextMixin:
     form_template = "unchained/text_filter.html"
-    lookup_type = "icontains"
-
-    def get_parameters(self):
-        return [f"{self.field_path}__{self.lookup_type}"]
 
     def get_summary(self):
         return self.get_value(self.parameters[0])
 
     def get_form_context(self):
         return {"name": self.parameters[0], "value": self.get_value(self.parameters[0])}
+
+
+class TextFilter(TextMixin, FormFilter):
+    """Rows whose field contains a text."""
+
+    lookup_type = "icontains"
+
+    def get_parameters(self):
+        return [f"{self.field_path}__{self.lookup_type}"]
+
+
+class SimpleTextFilter(TextMixin, SimpleFormFilter):
+    """A text input."""
 
 
 def get_media(cl):
@@ -381,6 +525,9 @@ def check_filters(model_admin):
     if not isinstance(model_admin.list_filter, (list, tuple)):
         return errors  # reported by Django
     for item in model_admin.list_filter:
+        if isinstance(item, type) and issubclass(item, SimpleAutocompleteFilter):
+            errors += _check_simple_autocomplete(model_admin, item)
+            continue
         if not (isinstance(item, (list, tuple)) and len(item) == 2):
             continue
         path, cls = item
@@ -402,11 +549,26 @@ def check_filters(model_admin):
             else:
                 errors += source(model_admin, field).check()
         if message:
-            errors.append(
-                checks.Error(
-                    f"The filter '{cls.__name__}' {message}",
-                    obj=type(model_admin),
-                    id="unchained.E005",
-                )
-            )
+            errors.append(_check_error(model_admin, cls, message))
     return errors
+
+
+def _check_simple_autocomplete(model_admin, cls):
+    source = cls.autocomplete or ModelAutocomplete
+    if not cls.parameter_name:
+        message = "must define 'parameter_name'."
+    elif not cls.model and not cls.autocomplete:
+        message = "must define 'model' or 'autocomplete'."
+    elif not (isinstance(source, type) and issubclass(source, Autocomplete)):
+        message = f"has autocomplete {source!r}, which is not an Autocomplete class."
+    elif not isinstance(model_admin, AutocompleteViewMixin):
+        message = "needs 'unchained.admin.ModelAdmin' for its autocomplete."
+    else:
+        return cls.get_source(model_admin).check()
+    return [_check_error(model_admin, cls, message)]
+
+
+def _check_error(model_admin, cls, message):
+    return checks.Error(
+        f"The filter '{cls.__name__}' {message}", obj=type(model_admin), id="unchained.E005"
+    )

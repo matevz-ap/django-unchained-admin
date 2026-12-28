@@ -31,11 +31,57 @@ from unchained.filters import (
     AutocompleteFilter,
     MultipleChoiceFilter,
     RangeFilter,
+    SimpleAutocompleteFilter,
+    SimpleMultipleChoiceFilter,
+    SimpleTextFilter,
     TextFilter,
     check_filters,
 )
 
 from .base import AdminTestCase
+
+
+class NotInProject(SimpleAutocompleteFilter):
+    title = "avoid"
+    parameter_name = "avoid"
+    model = Project
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.exclude(project=self.value())
+
+
+class InProjects(SimpleAutocompleteFilter):
+    title = "any"
+    parameter_name = "any"
+    model = Project
+    autocomplete = ProjectAutocomplete
+    multiple = True
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(project__in=self.value())
+
+
+class Ending(SimpleTextFilter):
+    title = "ending"
+    parameter_name = "ending"
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(title__endswith=self.value())
+
+
+class Size(SimpleMultipleChoiceFilter):
+    title = "size"
+    parameter_name = "size"
+
+    def lookups(self, request, model_admin):
+        return [(1, "Small"), (2, "Medium"), (3, "Large")]
+
+    def queryset(self, request, queryset):
+        if self.value():
+            return queryset.filter(priority__in=self.value())
 
 
 class AutocompleteTests(AdminTestCase):
@@ -216,6 +262,12 @@ class AutocompleteTests(AdminTestCase):
             # The model that points here has no admin with search_fields.
             ({"list_filter": [("comments", AutocompleteFilter)]}, ["unchained.E004"]),
             ({"list_filter": [("project__nope", AutocompleteFilter)]}, ["unchained.E005"]),
+            ({"list_filter": [NotInProject, InProjects]}, []),
+            ({"list_filter": [type("F", (NotInProject,), {"model": None})]}, ["unchained.E005"]),
+            (
+                {"list_filter": [type("F", (NotInProject,), {"model": Issue.labels.through})]},
+                ["unchained.E004"],
+            ),
         ):
             with self.subTest(attrs=attrs):
                 bad = type("Bad", (IssueAdmin,), attrs)
@@ -416,6 +468,74 @@ class FilterTests(AdminTestCase):
         Issue.objects.filter(title="Issue 3").update(region="SI")
         found, html = self.titles("region__exact=SI", [("region", RegionFilter)])
         self.assertEqual((found, self.summary(html, "region")), ([3], "Slovenia"))
+
+    def test_simple_autocomplete(self):
+        filters = [NotInProject, InProjects]
+        pk = self.project.pk
+        found, html = self.titles(f"avoid={pk}", filters)
+        self.assertEqual((found, self.summary(html, "avoid")), ([1, 3], "Launch"))
+        self.assertIn(f'<option value="{pk}" selected>Launch</option>', html)
+        found, html = self.titles(f"any={pk}&any={self.other.pk}", filters)
+        self.assertEqual((found, self.summary(html, "any")), ([2, 3], "Launch +1"))
+        found, html = self.titles("avoid=&any=", filters)
+        self.assertEqual((found, self.summary(html, "avoid")), ([1, 2, 3], None))
+
+        with mock.patch.object(IssueAdmin, "list_filter", filters):
+            self.assertRedirects(self.client.get(f"{self.url}?avoid=x"), self.url + "?e=1")
+            for name in ("avoid", "any"):
+                url = reverse("admin:tasks_issue_autocomplete", args=[f"list_parameter.{name}"])
+                self.assertIn(f'data-url="{url}"', html)
+                results = self.client.get(url, {"term": "oth"}).json()["results"]
+                self.assertEqual([r["text"] for r in results], ["Other"])
+            self.assertEqual(results[0]["description"], "Alpha")  # from the custom class
+            url = reverse("admin:tasks_issue_autocomplete", args=["list_parameter.nope"])
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+        plain = type("Plain", (admin.ModelAdmin,), {"list_filter": filters})
+        errors = check_filters(plain(Issue, admin.site))
+        self.assertEqual([error.id for error in errors], ["unchained.E005"] * 2)
+
+    def test_simple_autocomplete_without_a_model(self):
+        class Region(SimpleAutocompleteFilter):
+            title = parameter_name = "area"
+            autocomplete = RegionAutocomplete
+
+            def queryset(self, request, queryset):
+                if self.value():
+                    return queryset.filter(region=self.value())
+
+        Issue.objects.filter(title="Issue 3").update(region="SI")
+        found, html = self.titles("area=SI", [Region])
+        self.assertEqual((found, self.summary(html, "area")), ([3], "Slovenia"))
+
+    def test_simple_autocomplete_permission(self):
+        staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
+        staff.user_permissions.add(Permission.objects.get(codename="view_issue"))
+        self.client.force_login(staff)
+        self.assertNotIn('data-filter-title="avoid"', self.titles("", [NotInProject])[1])
+        # An active one still filters, without telling the name.
+        found, html = self.titles(f"avoid={self.project.pk}", [NotInProject])
+        self.assertEqual((found, self.summary(html, "avoid")), ([1, 3], "Filtered"))
+        self.assertNotIn("<u-combobox", html)
+        with mock.patch.object(IssueAdmin, "list_filter", [NotInProject]):
+            url = reverse("admin:tasks_issue_autocomplete", args=["list_parameter.avoid"])
+            self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_simple_text(self):
+        found, html = self.titles("ending=2&q=Issue", [Ending, Size])
+        self.assertEqual((found, self.summary(html, "ending")), ([2], "2"))
+        self.assertIn('name="ending" value="2"', html)
+        self.assertIn('type="hidden" name="ending" value="2"', html)  # in the other filter
+        self.assertIn('<a href="?q=Issue">All</a>', html)
+        self.assertEqual(self.titles("ending=+", [Ending])[0], [1, 2, 3])
+
+    def test_simple_multiple_choice(self):
+        found, html = self.titles("size=1&size=3&_facets=True", [Size])
+        self.assertEqual((found, self.summary(html, "size")), ([1, 3], "Small +1"))
+        self.assertIn('name="size" value="3" checked>Large <small>1</small>', html)
+        self.assertIn('name="size" value="2">Medium <small>1</small>', html)
+        html = self.titles("_facets=True", [Size])[1]
+        self.assertIn('name="size" value="1">Small <small>1</small>', html)
 
     def test_files_are_loaded_only_when_needed(self):
         self.assertIn("unchained/combobox.js", self.get())

@@ -28,6 +28,7 @@ from . import icons
 from .panels import can_view
 
 FILTER_SCOPE = "list_filter"
+PARAMETER_SCOPE = "list_parameter"  # filters without a field
 
 
 def fetch_once(queryset, cache):
@@ -411,7 +412,7 @@ class AutocompleteViewMixin(AutocompletesMixin):
         ]
 
     def autocomplete_view(self, request, name):
-        # "field", "inlineclass.field" or "list_filter.field__path"
+        # "field", "inlineclass.field", "list_filter.field__path" or "list_parameter.name"
         scope, _dot, field_name = name.rpartition(".")
         allowed = self.has_view_permission(request) or self.has_add_permission(request)
         autocomplete = None
@@ -426,6 +427,11 @@ class AutocompleteViewMixin(AutocompletesMixin):
                         cls = ModelAutocomplete  # Django's view doesn't support these
                     if cls:
                         autocomplete = cls(self, field)
+        elif scope == PARAMETER_SCOPE:
+            for item in self.get_list_filter(request):
+                if getattr(item, "parameter_name", None) == field_name:
+                    if get_source := getattr(item, "get_source", None):
+                        autocomplete = get_source(self)
         else:
             for cls in dict.fromkeys([*self.inlines, *self.get_inlines(request, None)]):
                 if cls.__name__.lower() == scope and issubclass(cls, AutocompletesMixin):
