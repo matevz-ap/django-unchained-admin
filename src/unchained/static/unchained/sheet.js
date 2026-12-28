@@ -42,7 +42,8 @@
             return;
         }
         sheet.removeAttribute("aria-busy");
-        frame.focus();
+        // Not if the user is in the form already: that would take the focus from their field.
+        if (document.activeElement !== frame) frame.focus();
         page.addEventListener("click", (event) => {
             const clicked = event.target.closest("a[href]");
             if (!clicked || event.defaultPrevented) return;
