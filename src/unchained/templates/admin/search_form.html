@@ -1,0 +1,4 @@
+{% load i18n unchained %}{% if cl.search_fields %}{# htmx would keep the current query (such as the page number) without an action. #}<form id="changelist-search" action="?" method="get" role="search">
+<label for="searchbar">{% icon "search" %}</label><input type="search" name="{{ search_var }}" value="{{ cl.query }}" id="searchbar" placeholder="{% translate 'Search' %}" aria-label="{% blocktranslate with name=cl.opts.verbose_name_plural %}Search {{ name }}{% endblocktranslate %}"{% if cl.search_help_text %} title="{{ cl.search_help_text }}"{% endif %}>
+{% for name, values in cl.filter_params.items %}{% if name != search_var %}{% for value in values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}{% endfor %}
+</form>{% endif %}

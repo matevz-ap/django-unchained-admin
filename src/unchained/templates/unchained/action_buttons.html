@@ -1,0 +1,7 @@
+{% load i18n unchained %}<form method="post" class="topbar-actions" aria-label="{% translate 'Actions' %}">{% csrf_token %}
+{% for name, value in bar.hidden %}<input type="hidden" name="{{ name }}" value="{{ value|stringformat:"s" }}">{% endfor %}
+{% for action in bar.buttons %}{% include "unchained/action_button.html" with field=bar.field css_class="button not-phone" %}{% endfor %}
+{# On phones the menu has all of them. #}<details class="menu{% if not bar.more %} phone-only{% endif %}"><summary class="icon-button" aria-label="{% if bar.more %}{% translate 'More actions' %}{% else %}{% translate 'Actions' %}{% endif %}">{% icon "ellipsis" %}</summary>
+<div class="menu-panel"><div class="phone-only">{% for action in bar.buttons %}{% include "unchained/action_button.html" with field=bar.field %}{% endfor %}</div>
+{% for action in bar.more %}{% include "unchained/action_button.html" with field=bar.field %}{% endfor %}</div></details>
+</form>

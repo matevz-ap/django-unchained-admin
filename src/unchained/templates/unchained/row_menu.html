@@ -1,0 +1,4 @@
+{% load i18n %}{% if actions %}<form method="post">{% csrf_token %}
+{% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value|stringformat:"s" }}">{% endfor %}
+{% for action in actions %}{% include "unchained/action_button.html" %}{% endfor %}
+</form>{% else %}<p>{% translate "No actions available" %}</p>{% endif %}

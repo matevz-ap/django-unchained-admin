@@ -1,0 +1,1 @@
+{% load i18n unchained %}<nav class="page-tabs" aria-label="{% translate 'Related pages' %}">{% for item in menu.items %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{{ item.title|capfirst }}</a>{% endfor %}</nav>

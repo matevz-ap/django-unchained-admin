@@ -1,0 +1,14 @@
+{% load i18n %}<form method="post" action="{{ url }}" class="action-form"{% if form.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}
+{% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<input type="hidden" name="{{ confirm_name }}" value="1">
+<h2 id="action-title">{{ title }}</h2>
+{% if target %}<p class="action-target">{{ target }}</p>{% endif %}
+{% if message %}<p>{{ message }}</p>{% endif %}
+{{ form.non_field_errors }}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% for field in form.visible_fields %}<div class="action-field{% if field.errors %} errors{% endif %}{% if field.widget_type == "checkbox" %} checkbox{% endif %}">
+{{ field.label_tag }}
+{{ field }}
+{{ field.errors }}{% if field.help_text %}<div class="help" id="{{ field.id_for_label }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+</div>
+{% endfor %}<div class="action-buttons"><a href="{{ url }}" class="button" role="button" data-close>{% translate "Cancel" %}</a><button type="submit" class="button default"{% if color %} data-color="{{ color }}"{% endif %}>{{ submit }}</button></div>
+</form>

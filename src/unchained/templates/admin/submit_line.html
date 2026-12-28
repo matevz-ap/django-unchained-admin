@@ -1,0 +1,5 @@
+{% extends "admin/submit_line.html" %}{% load i18n unchained %}
+{% block submit-row %}{{ block.super }}
+{# Where form.js puts the secondary buttons if they don't fit on one line. #}
+<details class="menu" hidden><summary class="button" aria-label="{% translate 'More actions' %}">{% icon "ellipsis" %}</summary><div class="menu-panel"></div></details>
+{% endblock %}

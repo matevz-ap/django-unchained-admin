@@ -1,0 +1,9 @@
+{% load i18n unchained %}<dialog id="palette" class="palette"{% if shell.search %} data-search="{% url 'admin:index' %}"{% endif %} aria-label="{% translate 'Search' %}">
+<label>{% icon "search" %}<input type="search" placeholder="{% translate 'Go to a page, or search records…' %}" autocomplete="off" aria-label="{% translate 'Search' %}"></label>
+{% unlisted_models as pages %}{% if pages %}<template id="unlisted-models">{% for page in pages %}<a href="{{ page.url }}"{% if page.search %} data-search{% endif %}>{% icon page.icon %}{{ page.title }}</a>
+{% endfor %}</template>
+{% endif %}<div class="palette-results">
+<template><a><span class="icon"></span><svg class="icon"><use></use></svg><span></span></a></template>
+<p hidden>{% translate 'No matches' %}</p>
+</div>
+</dialog>

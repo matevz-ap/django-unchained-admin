@@ -1,0 +1,1 @@
+<div class="filter-range">{% for input in inputs %}<label>{{ input.label }}<input type="{{ type }}" name="{{ input.name }}" value="{{ input.value }}"{% if type == "number" %} step="any"{% endif %}></label>{% endfor %}</div>

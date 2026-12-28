@@ -1,0 +1,71 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_list unchained %}
+
+{% partialdef result-count %}
+<span class="result-count" role="status">{% if cl.more_than and cl.model_admin.list_count == "on_demand" %}<button type="button" data-count title="{% translate 'Show exact count' %}" data-retry="{% translate 'Count failed. Try again' %}">{{ cl.more_than }}+ {{ cl.opts.verbose_name_plural }}</button>{% else %}{% if cl.more_than %}{{ cl.more_than }}+{% else %}{{ cl.result_count }}{% endif %} {% if cl.result_count == 1 %}{{ cl.opts.verbose_name }}{% else %}{{ cl.opts.verbose_name_plural }}{% endif %}{% endif %}</span>
+{% endpartialdef %}
+
+{% block title %}{% if cl.formset and cl.formset.errors %}{% translate "Error:" %} {% endif %}{{ block.super }}{% endblock %}
+{% block extrastyle %}{{ block.super }}{% if cl.formset %}<link rel="stylesheet" href="{% static "admin/css/widgets.css" %}" {% csp_nonce_attr %}>
+<link rel="stylesheet" href="{% static "admin/css/forms.css" %}" {% csp_nonce_attr %}>
+<script src="{% url 'admin:jsi18n' %}" {% csp_nonce_attr %}></script>{% endif %}
+{% csp_nonce_attr media.css %}{% endblock %}
+{% block extrahead %}{{ block.super }}{% list_js cl media as list_media %}{% csp_nonce_attr list_media %}{% change_form_sheet_url cl as sheet_url %}{% if sheet_url %}<script src="{% static "unchained/sheet.js" %}" defer {% csp_nonce_attr %}></script>{% endif %}{% endblock %}
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} change-list{% endblock %}
+{% block coltype %}{% endblock %}
+
+{% block nav-breadcrumbs %}
+{% app_model_icon cl.opts.app_label cl.opts.object_name as name %}<span class="page-icon">{% icon name %}</span>
+{% block breadcrumbs %}<h1>{{ cl.opts.verbose_name_plural|capfirst }}</h1>{% endblock %}
+{% endblock %}
+{% block content_title %}{% if is_popup %}{{ block.super }}{% endif %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+
+{% block object-tools %}<ul class="object-tools">{% block object-tools-items %}{% change_list_object_tools %}{% endblock %}</ul>{% endblock %}
+
+{% block content %}
+{% if cl.formset and cl.formset.errors %}
+<p class="errornote">{% blocktranslate count counter=cl.formset.total_error_count %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}</p>
+{{ cl.formset.non_form_errors }}
+{% endif %}
+<div id="changelist">
+{% list_view_links cl as views %}<div class="list-head">{% if menu.as_tabs %}{% include "unchained/page_tabs.html" %}{% endif %}
+{% block views %}{% if views %}<div {% hx_list cl %}>{% include "unchained/list_views.html" %}</div>{% endif %}{% endblock %}
+{% block totals %}{% list_totals cl as totals %}{% if totals %}{% include "unchained/totals.html" %}{% endif %}{% endblock %}</div>
+{% if cl.model_admin.list_before_template and not is_popup %}<div class="list-before">{% include cl.model_admin.list_before_template %}</div>{% endif %}
+<div class="toolbar" {% hx_list cl %}>
+  {% block search %}{% search_form cl %}{% endblock %}
+  {% block filters %}{% clear_filters_url cl as clear_url %}{% if cl.has_filters %}
+  <search id="changelist-filter" aria-label="{% translate 'Filter' %}">{% render_filters cl as rendered %}{% for html in rendered.toolbar %}{{ html }}{% endfor %}
+  {# On phones it opens all filters. Without a <template>, the script takes them from the toolbar. #}<button type="button" class="more-filters{% if not rendered.panel %} phone-only{% endif %}" aria-haspopup="dialog">{% icon "list-filter" %}{% if rendered.panel and rendered.toolbar %}<span class="not-phone">{% translate "More filters" %}</span><span class="phone-only">{% translate "Filters" %}</span>{% else %}{% translate "Filters" %}{% endif %}{% if rendered.in_use %} <b class="phone-only">{{ rendered.in_use }}</b>{% endif %}</button></search>
+  <dialog id="filter-panel" aria-labelledby="filter-panel-title"><div>
+    <header><h2 id="filter-panel-title">{% translate "Filters" %}</h2><button type="button" class="icon-button" data-close aria-label="{% translate 'Close' %}">{% icon "x" %}</button></header>
+    <div class="filter-sections"></div>
+    {% if rendered.panel %}<template>{% for html in rendered.panel %}{{ html }}{% endfor %}</template>{% endif %}
+    <footer>{% if clear_url %}<a href="{{ clear_url }}" class="quiet">{% icon "x" %}{% translate "Clear all filters" %}</a>{% endif %}{% partial result-count %}</footer>
+  </div></dialog>
+  {% endif %}{% if clear_url %}<a href="{{ clear_url }}" class="quiet">{% icon "x" %}{% translate "Clear" %}</a>{% endif %}{% endblock %}
+  {% partial result-count %}
+</div>
+{% block date_hierarchy %}{% if cl.date_hierarchy %}<div {% hx_list cl %}>{% date_hierarchy cl %}</div>{% endif %}{% endblock %}
+<form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}
+{% if cl.formset %}{{ cl.formset.management_form }}{% endif %}
+{% block result_list %}
+{% unchained_result_list cl %}
+{% if action_form and cl.show_admin_actions %}{% if actions_on_top or actions_on_bottom %}
+<div class="selection-bar" hidden role="region" aria-label="{% translate 'Actions' %}">
+  <span aria-live="polite"><b data-total="{% if cl.more_than %}{% translate "All" %}{% else %}{{ cl.result_count|stringformat:"d" }}{% endif %}"></b> {% translate "selected" %}</span>
+  {% if actions_selection_counter and cl.result_count != cl.result_list|length %}<button type="button" class="quiet" data-select-across hidden>{% if cl.more_than %}{% translate "Select all" %}{% else %}{% blocktranslate with count=cl.result_count %}Select all {{ count }}{% endblocktranslate %}{% endif %}</button>{% endif %}
+  {% admin_actions %}
+  <button type="button" class="icon-button" data-clear-selection aria-label="{% translate 'Clear selection' %}">{% icon "x" %}</button>
+</div>
+{% endif %}{% endif %}
+{% endblock %}
+{% block pagination %}<div class="changelist-footer">{% pagination cl %}{% if cl.formset and cl.result_count %}<input type="submit" name="_save" class="default" value="{% translate 'Save' %}">{% endif %}</div>{% endblock %}
+</form>
+{% change_form_sheet_url cl as sheet_url %}{% if sheet_url %}<dialog id="form-sheet" aria-label="{{ cl.opts.verbose_name|capfirst }}" data-url="{{ sheet_url }}" data-confirm="{% translate "Close without saving your changes?" %}"><div>
+  <header><a class="quiet" data-full-page>{% icon "maximize-2" %}{% translate "Open full page" %}</a><button type="button" class="icon-button" data-close aria-label="{% translate 'Close' %}">{% icon "x" %}</button></header>
+  <div class="sheet-body"></div>
+</div></dialog>
+{% endif %}</div>
+{% endblock %}

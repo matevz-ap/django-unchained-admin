@@ -1,0 +1,2 @@
+{% load i18n %}<section class="panel"{% if url %} data-panel="{{ url }}" aria-busy="true"{% endif %}><h3>{{ title|capfirst }}</h3>
+{% if url %}<p class="panel-error" hidden>{% translate "Could not load this." %} <button type="button">{% translate "Try again" %}</button></p>{% else %}{{ content }}{% endif %}</section>

@@ -1,0 +1,7 @@
+{% load i18n unchained %}{% if menu.list %}<nav aria-label="{% translate 'Breadcrumbs' %}"><ol class="breadcrumbs"><li><a href="{{ menu.list.url }}">{{ menu.list.title|capfirst }}</a></li>{% if menu.as_tabs and not menu.object %}<li><a href="{{ menu.object_url }}">{{ menu.title|truncatewords:18 }}</a></li>{% elif menu.object %}<li><a href="{{ menu.object_url }}">{{ menu.object|truncatewords:18 }}</a></li>{% endif %}</ol></nav>
+{% elif menu.icon %}<span class="page-icon">{% icon menu.icon %}</span>
+{% endif %}{% if menu.as_tabs %}{% if cl %}<h1 class="visually-hidden">{{ cl.opts.verbose_name_plural|capfirst }}</h1>{% endif %}
+{% else %}<details class="menu page-menu">
+<summary>{% if cl %}<h1>{{ menu.title|capfirst }}</h1>{% else %}<b>{{ menu.title|truncatewords:18|capfirst }}</b>{% endif %}{% icon "chevron-down" %}</summary>
+<nav class="menu-panel" aria-label="{% translate 'Related pages' %}">{% for item in menu.items %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>{% if item.icon %}{% icon item.icon %}{% endif %}{{ item.title|capfirst }}</a>{% endfor %}</nav>
+</details>{% endif %}

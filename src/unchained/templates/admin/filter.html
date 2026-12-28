@@ -1,0 +1,4 @@
+{% load i18n unchained %}<details class="menu filter" data-filter-title="{{ title }}">
+<summary>{{ title|capfirst }}{% for choice in choices %}{% if choice.selected and not forloop.first %} <b>{{ choice.display }}</b>{% endif %}{% endfor %}{% icon "chevron-down" %}</summary>
+<ul class="menu-panel">{% for choice in choices %}<li><a href="{{ choice.query_string|iriencode }}"{% if choice.selected %} aria-current="true"{% endif %}>{{ choice.display }}</a></li>{% endfor %}</ul>
+</details>

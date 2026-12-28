@@ -1,0 +1,5 @@
+{% load unchained %}{% if action.url %}
+<a href="{{ action.url|force_escape }}"{% if action.new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}{% if css_class %} class="{{ css_class }}"{% endif %}{% if action.color %} data-color="{{ action.color }}"{% endif %}>{% icon action.icon color=action.color %}{{ action.label }}</a>
+{% else %}
+<button type="submit"{% if css_class %} class="{{ css_class }}"{% endif %} name="{{ field }}" value="{{ action.name }}"{% if action.color %} data-color="{{ action.color }}"{% endif %}{% if action.dialog %} data-dialog{% endif %}>{% icon action.icon color=action.color %}{{ action.label }}</button>
+{% endif %}

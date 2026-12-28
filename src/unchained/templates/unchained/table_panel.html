@@ -1,0 +1,6 @@
+{% load i18n %}{% if rows %}<table>
+<thead><tr>{% for header in headers %}<th scope="col">{{ header|capfirst }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% if more %}<p>{% blocktranslate with count=panel.max_rows %}Only the first {{ count }} are shown.{% endblocktranslate %}</p>{% endif %}{% else %}<p>{% translate "None" %}</p>{% endif %}

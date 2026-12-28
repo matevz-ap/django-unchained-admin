@@ -1,0 +1,157 @@
+"""Optional Chromium tests. The Django test runner supplies a temporary database and server."""
+
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
+from django.urls import reverse
+from playwright.sync_api import expect, sync_playwright
+from tasks.admin import IssueAdmin
+from tasks.models import Issue, Project, Team
+
+
+class AdminBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        team = Team.objects.create(name="Studio")
+        Project.objects.create(name="Summer", team=team)
+        Issue.objects.create(title="Urgent task", priority=4, blocked=True)
+        Issue.objects.create(title="Regular task", blocked=True)
+        self.client.force_login(get_user_model().objects.create_superuser("tester"))
+
+        playwright = sync_playwright().start()
+        self.addCleanup(playwright.stop)
+        browser = playwright.chromium.launch()
+        self.addCleanup(browser.close)
+        self.page = browser.new_page()
+        self.page.set_default_timeout(5000)
+        self.page.context.add_cookies(
+            [
+                {"url": self.live_server_url, "name": key, "value": cookie.value}
+                for key, cookie in self.client.cookies.items()
+            ]
+        )
+        self.errors = []
+        self.page.on("pageerror", lambda exc: self.errors.append(str(exc)))
+        self.url = self.live_server_url + reverse("admin:tasks_issue_changelist")
+        self.page.goto(self.url)
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+
+    def test_filter_history_and_list_action(self):
+        page = self.page
+        regular = page.get_by_role("link", name="Regular task")
+        sidebar = page.locator("#sidebar").element_handle()
+        page.get_by_role("link", name="Urgent", exact=True).click()
+        expect(regular).to_have_count(0)
+        self.assertTrue(sidebar.evaluate("element => element.isConnected"))
+        page.go_back()
+        expect(regular).to_be_visible()
+        page.get_by_role("link", name="Urgent", exact=True).click()
+        expect(regular).to_have_count(0)
+        page.get_by_role("button", name="Unblock all").click()
+        page.locator("#action-dialog").get_by_role("button", name="Unblock").click()
+        expect(page.locator(".messagelist")).to_contain_text("Unblocked 1")
+
+    def test_sheet_autocomplete_and_save(self):
+        page = self.page
+        page.locator("#action-toggle").check()
+        page.get_by_role("link", name="Regular task").click()
+        sheet = page.frame_locator("#form-sheet iframe")
+        team = sheet.get_by_role("combobox", name="team", exact=True)
+        team.fill("Studio")
+        sheet.get_by_role("option", name="Studio").click()
+        project = sheet.get_by_role("combobox", name="project", exact=True)
+        project.fill("Summ")
+        sheet.get_by_role("option", name="Summer", exact=False).click()
+        expect(project).to_have_value("Summer")
+        team.fill("")
+        team.press("Tab")
+        expect(project).to_have_value("")
+        sheet.locator("#id_title").fill("Updated task")
+        sheet.locator('[name="_save"]').click()
+        expect(
+            page.locator("#result_list").get_by_role("link", name="Updated task")
+        ).to_be_visible()
+        expect(page.locator(".selection-bar")).to_contain_text("2 selected")
+        expect(page.locator("#form-sheet")).not_to_be_visible()
+
+    def test_editable_list_warns_only_for_unsaved_edits(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("admin:tasks_team_changelist"))
+        page.locator("#action-toggle").check()
+        check = "() => !dispatchEvent(new Event('beforeunload', {cancelable: true}))"
+        self.assertFalse(page.evaluate(check))
+        page.locator("#id_form-0-active").uncheck()
+        self.assertTrue(page.evaluate(check))
+        page.locator('[name="_save"]').click()
+        expect(page.locator(".messagelist")).to_contain_text("changed successfully")
+
+    def test_mobile_filter_panel(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator(".more-filters").click()
+        panel = page.locator("#filter-panel")
+        panel.get_by_role("checkbox", name="Urgent").check()
+        expect(panel.locator(".result-count")).to_have_text("1 issue")
+        panel.get_by_role("button", name="Close", exact=True).click()
+        expect(page.get_by_role("link", name="Urgent task")).to_be_visible()
+        expect(page.get_by_role("link", name="Regular task")).to_have_count(0)
+
+    @mock.patch.multiple(IssueAdmin, list_count="on_demand", list_per_page=1)
+    def test_exact_count_keeps_selection_and_resets_after_filtering(self):
+        page = self.page
+        page.reload()
+        page.locator("#action-toggle").check()
+        page.locator("[data-select-across]").click()
+        expect(page.locator(".selection-bar")).to_contain_text("All selected")
+        page.get_by_role("button", name="1+ issues").click()
+        expect(page.locator(".toolbar > .result-count")).to_have_text("2 issues")
+        expect(page.locator("#filter-panel .result-count")).to_have_text("2 issues")
+        expect(page.locator(".selection-bar")).to_contain_text("2 selected")
+        page.get_by_role("link", name="Urgent", exact=True).click()
+        expect(page.locator(".toolbar > .result-count")).to_have_text("1 issue")
+        expect(page.locator("button[data-count]")).to_have_count(0)
+
+    @mock.patch.object(IssueAdmin, "list_panels_open", True)
+    def test_open_panels_keep_their_state_after_sheet_save(self):
+        page = self.page
+        page.reload()
+        opened = page.locator("tr.panels:not([hidden])")
+        expect(opened).to_have_count(2)
+        page.locator(".row-toggle button").first.click()
+        expect(opened).to_have_count(1)
+        page.get_by_role("link", name="Regular task").click()
+        frame = page.frame_locator("#form-sheet iframe")
+        frame.locator('[name="_save"]').click()
+        expect(page.locator(".messagelist")).to_contain_text("changed successfully")
+        expect(opened).to_have_count(1)
+        expect(page.locator(".row-toggle button").first).to_have_attribute("aria-expanded", "false")
+
+    def test_row_link_opens_the_project_issues_in_a_new_tab(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("admin:tasks_project_changelist"))
+        page.locator(".row-actions button").click()
+        link = page.get_by_role("link", name="View issues")
+        expect(link).to_be_focused()
+        with page.expect_popup() as popup:
+            link.click()
+        popup.value.wait_for_load_state()
+        self.assertTrue(popup.value.url.startswith(self.url + "?project__id__exact="))
+        popup.value.close()
+
+    @override_settings(UNCHAINED={"SIDEBAR": [{"items": ["home", "tasks.Issue"]}]})
+    def test_palette_finds_models_that_are_not_in_the_sidebar(self):
+        page = self.page
+        page.reload()
+        expect(page.locator("#sidebar nav a")).to_have_count(2)
+        page.keyboard.press("ControlOrMeta+k")
+        palette = page.locator("#palette")
+        palette.get_by_role("searchbox").fill("proj")
+        found = palette.get_by_role("link", name="Projects", exact=True)
+        expect(found).to_be_visible()
+        icon = found.locator("use").get_attribute("href")
+        expect(page.locator(f"symbol{icon}")).to_have_count(1)
+        page.keyboard.press("Enter")
+        page.wait_for_url("**" + reverse("admin:tasks_project_changelist"))

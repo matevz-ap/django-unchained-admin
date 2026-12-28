@@ -1,0 +1,19 @@
+{% load i18n unchained %}{% for item in result_hidden_fields %}{{ item }}{% endfor %}
+{% result_groups cl results as groups %}
+{% if groups %}
+<div class="results">
+<table id="result_list" data-row-actions="{% row_actions_url cl %}">
+<thead {% hx_list cl %}><tr>
+{% for header in result_headers %}<th scope="col"{{ header.class_attrib }}>{% if header.sortable %}<a href="{{ header.url_primary }}">{{ header.text|capfirst }}{% if header.sorted %}{% if header.ascending %}{% icon "arrow-up" %}{% else %}{% icon "arrow-down" %}{% endif %}{% endif %}</a>{% if header.sorted %}{% if num_sorted_fields > 1 %}<sup>{{ header.sort_priority }}</sup>{% endif %}<a class="sortremove" href="{{ header.url_remove }}" title="{% translate "Remove from sorting" %}">{% icon "x" %}</a>{% endif %}{% else %}{{ header.text|capfirst }}{% endif %}</th>
+{% endfor %}</tr></thead>
+{% for group in groups %}<tbody{% if group.label %} data-group="{{ group.value|default_if_none:"" }}"{% endif %}>
+{% if group.label %}<tr class="group"><th colspan="{{ result_headers|length }}" scope="rowgroup"><div><button type="button" aria-expanded="true">{% icon "chevron-down" css_class="chevron" %}{% icon group.icon color=group.color %}{{ group.label }}{% if group.count is not None %} <span>{{ group.count }}</span>{% endif %}</button>{% if group.add_url %}<a href="{{ group.add_url }}" class="icon-button" aria-label="{% blocktranslate with name=cl.opts.verbose_name group=group.label %}Add {{ name }} to {{ group }}{% endblocktranslate %}">{% icon "plus" %}</a>{% endif %}</div></th></tr>
+{% endif %}{% if group.html %}{{ group.html }}{% else %}{% for result in group.rows %}{% if result.form and result.form.non_field_errors %}<tr><td colspan="{{ result|length }}">{{ result.form.non_field_errors }}</td></tr>
+{% endif %}<tr>{% for item in result %}{{ item }}{% endfor %}</tr>
+{{ result.panels }}{% endfor %}{% endif %}</tbody>
+{% endfor %}</table>
+{% if panel_placeholders %}<template id="row-panels"><tr class="panels"><td colspan="{{ result_headers|length }}"><div>{{ panel_placeholders }}</div></td></tr></template>
+{% endif %}</div>
+{% else %}
+<div class="empty">{% clear_filters_url cl as clear_url %}{% if clear_url or cl.query %}{% icon "search-x" %}{% blocktranslate with name=cl.opts.verbose_name_plural %}No {{ name }} match these filters.{% endblocktranslate %}{% else %}{% icon "inbox" %}{% blocktranslate with name=cl.opts.verbose_name_plural %}No {{ name }} yet.{% endblocktranslate %}{% endif %}</div>
+{% endif %}

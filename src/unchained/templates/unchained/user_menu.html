@@ -1,0 +1,10 @@
+{% load i18n unchained %}{% if site_url %}<a href="{{ site_url }}">{% icon "external-link" %}{% translate 'View site' %}</a>{% endif %}
+{% url 'django-admindocs-docroot' as docsroot %}{% if docsroot %}<a href="{{ docsroot }}">{% icon "book-open" %}{% translate 'Documentation' %}</a>{% endif %}
+{% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">{% icon "key-round" %}{% translate 'Change password' %}</a>{% endif %}
+{% if shell.themes|length > 1 %}<div class="segmented" role="group" aria-label="{% translate 'Theme' %}">
+  {% for theme in shell.themes %}<button type="button" data-set-theme="{{ theme.name }}" title="{{ theme.title }}">{% icon theme.icon %}</button>
+  {% endfor %}
+</div>{% endif %}
+<button type="button" class="collapse-sidebar" data-collapse-sidebar>{% icon "panel-left-close" %}{% translate 'Collapse sidebar' %}</button>
+<button type="button" class="expand-sidebar" data-collapse-sidebar>{% icon "panel-left-open" %}{% translate 'Expand sidebar' %}</button>
+<form id="logout-form" method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit">{% icon "log-out" %}{% translate 'Log out' %}</button></form>

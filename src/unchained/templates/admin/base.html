@@ -1,0 +1,71 @@
+{% load i18n static tz unchained %}{% get_current_language as LANGUAGE_CODE %}{% get_current_language_bidi as LANGUAGE_BIDI %}{% shell as shell %}{% if shell.badges %}{% include "unchained/badges.html" %}{% elif shell.searching %}{% include "unchained/search_results.html" %}{% else %}{% if not shell.partial %}<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:"en-us" }}" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}"{% if shell.theme != "system" %} data-theme="{{ shell.theme }}"{% endif %}{% if shell.sidebar_collapsed %} data-sidebar="collapsed"{% endif %}>
+<head>
+<meta charset="utf-8">
+{% block responsive %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endblock %}
+<title>{% block title %}{% endblock %}</title>
+<meta name="htmx-config" content='{"includeIndicatorCSS":false,"defaultSettleDelay":0,"history":"reload"}'>
+<link rel="stylesheet" href="{% block stylesheet %}{% static "unchained/unchained.css" %}{% endblock %}" {% csp_nonce_attr %}>
+{% block dark-mode-vars %}{% endblock %}
+{% block extrastyle %}{% endblock %}
+{% for path in shell.styles %}<link rel="stylesheet" href="{% static path %}" {% csp_nonce_attr %}>
+{% endfor %}<script src="{% static "unchained/vendor/htmx.min.js" %}" defer {% csp_nonce_attr %}></script>
+<script src="{% static "unchained/unchained.js" %}" defer {% csp_nonce_attr %}></script>
+{% if adminform or cl.formset %}<script src="{% static "unchained/form.js" %}" defer {% csp_nonce_attr %}></script>
+{% endif %}{% for path in shell.scripts %}<script src="{% static path %}" defer {% csp_nonce_attr %}></script>
+{% endfor %}{% block extrahead %}{% endblock %}
+{% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
+</head>
+<body class="{% if is_popup %}popup {% endif %}{% block bodyclass %}{% endblock %}" data-admin-utc-offset="{% now "Z" %}" data-admin-server-timezone="{% get_current_timezone as time_zone %}{{ time_zone }}"{% if csrf_token %} hx-headers:inherited='{"X-CSRFToken":"{{ csrf_token }}"}'{% endif %}{% if shell.warn_unsaved %} data-warn-unsaved{% endif %}{% if shell.conditions %} data-conditions="{{ shell.conditions }}"{% endif %}>
+<a href="#main" class="skip-link">{% translate 'Skip to main content' %}</a>
+{% if has_permission and is_nav_sidebar_enabled and not is_popup %}{% block nav-sidebar %}<aside class="sidebar" id="sidebar">
+<details class="menu switcher">
+  <summary>{% block branding %}{% site_brand as brand %}{% include "unchained/brand.html" %}{% endblock %}{% icon "chevrons-up-down" %}</summary>
+  <div class="menu-panel">{% block usertools %}{% block welcome-msg %}<p>{% firstof user.get_full_name user.get_username %}</p>{% endblock %}{% block userlinks %}{% include "unchained/user_menu.html" %}{% endblock %}{% endblock %}</div>
+</details>
+{% block nav-global %}{% endblock %}
+{% include "unchained/sidebar.html" %}
+</aside>{% endblock %}{% endif %}
+{% endif %}<main id="main" tabindex="-1">{% page_menu as menu %}
+{% if not is_popup %}
+  {% if has_permission %}
+  <header class="topbar">
+    <button type="button" class="icon-button menu-toggle" data-toggle-sidebar aria-label="{% translate 'Toggle navigation' %}">{% icon "panel-left" %}</button>
+    {% if menu.as_dropdown or menu.as_tabs and menu.list %}{% block page-menu %}{% include "unchained/page_menu.html" %}{% endblock %}
+    {% else %}{% block nav-breadcrumbs %}
+    <nav aria-label="{% translate 'Breadcrumbs' %}">
+      {% block breadcrumbs %}
+      <ol class="breadcrumbs">
+        <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+        {% if title %}<li aria-current="page">{{ title }}</li>{% endif %}
+      </ol>
+      {% endblock %}
+    </nav>
+    {% endblock %}{% endif %}
+    {% block actions-bar %}{% topbar_actions as bar %}{% if bar.buttons %}{% include "unchained/action_buttons.html" %}{% endif %}{% endblock %}
+    {% block object-tools %}{% endblock %}
+  </header>
+  {% if menu.as_tabs and not cl %}<div class="list-head">{% include "unchained/page_tabs.html" %}</div>{% endif %}
+  {% else %}
+  {% site_brand as brand %}
+  <div class="login-brand">{% include "unchained/brand.html" %}</div>
+  {% endif %}
+{% endif %}
+{% block messages %}{% if messages %}<ul class="messagelist">{% for message in messages %}<li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message|capfirst }}</li>{% endfor %}</ul>{% endif %}{% endblock messages %}
+<div id="content" class="{% block coltype %}colM{% endblock %}">
+  {% block pretitle %}{% endblock %}
+  {% block content_title %}{% if title %}<h1>{{ title }}</h1>{% endif %}{% endblock %}
+  {% block content_subtitle %}{% if subtitle %}<h2>{{ subtitle }}</h2>{% endif %}{% endblock %}
+  {% if shell.before %}<div class="form-before">{% include shell.before %}</div>{% endif %}
+  {% block content %}{{ content }}{% endblock %}
+  {% if shell.after %}<div class="form-after">{% include shell.after %}</div>{% endif %}
+  {% block sidebar %}{% endblock %}
+</div>
+{% block footer %}{% endblock %}
+</main>
+{% if shell.partial %}<svg id="icons-partial" class="sprite" hx-swap-oob="true">{% icon_sprite %}</svg>
+{% else %}{% if has_permission and not is_popup %}{% include "unchained/palette.html" %}{% endif %}
+{% block extrabody %}{% endblock extrabody %}
+<svg class="sprite">{% icon_sprite %}</svg><svg id="icons-partial" class="sprite"></svg>
+</body>
+</html>{% endif %}{% endif %}

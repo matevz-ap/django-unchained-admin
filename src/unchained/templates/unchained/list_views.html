@@ -1,0 +1,1 @@
+{% load i18n %}{# After page tabs, the current page's tab stands for "All". #}<nav class="list-views" aria-label="{% translate "Views" %}">{% for view in views %}{% if not forloop.first or not menu.as_tabs %}<a href="{{ view.url }}"{% if view.active %} aria-current="true"{% endif %}>{{ view.label }}</a>{% endif %}{% endfor %}</nav>

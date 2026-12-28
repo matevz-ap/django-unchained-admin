@@ -1,0 +1,91 @@
+/* Unchained: <u-combobox>, the search box of autocomplete fields and filters. */
+@layer unchained.forms {
+    u-combobox { display: block; flex: 1; min-width: 0; }
+    .related-widget-wrapper > u-combobox { margin-inline-end: 4px; }
+
+    /* The select keeps its place in the form, but only its combobox is seen. */
+    select:has(+ u-combobox:defined) {
+        position: absolute;
+        width: 1px !important;
+        height: 1px !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        clip-path: inset(50%);
+        pointer-events: none;
+    }
+
+    .combobox-control {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        min-height: var(--u-control-height);
+        padding: 3px 28px 3px 4px;
+        border: 1px solid var(--u-border-strong);
+        border-radius: calc(var(--u-radius) - 2px);
+        background: var(--u-bg-control);
+        cursor: text;
+    }
+    [dir="rtl"] .combobox-control { padding: 3px 4px 3px 28px; }
+    .combobox-control:focus-within { border-color: var(--u-accent); outline: 1px solid var(--u-accent); }
+    .errors .combobox-control { border-color: var(--u-red); }
+    .combobox-control:has(input:disabled) { opacity: 0.6; }
+    .combobox-control input[role="combobox"]:not([type="checkbox"], [type="radio"]) {
+        flex: 1 1 60px;
+        width: 60px;
+        min-width: 0;
+        min-height: 24px;
+        padding: 0 6px;
+        border: 0;
+        outline: 0;
+        background: none;
+        text-overflow: ellipsis;
+    }
+    /* The arrow of the theme's other selects. */
+    u-combobox:not([data-inline]) .combobox-control::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: 11px;
+        top: 12px;
+        width: 5px;
+        height: 5px;
+        border: solid var(--u-text-muted);
+        border-width: 0 1.5px 1.5px 0;
+        rotate: 45deg;
+        pointer-events: none;
+    }
+    u-combobox:has(.combobox-clear:not([hidden])) .combobox-control::after { display: none; }
+    .combobox-clear { position: absolute; inset-inline-end: 4px; top: 4px; width: 22px; height: 22px; border-radius: 4px; color: var(--u-text-muted); }
+    .combobox-clear:hover { background: var(--u-bg-active); color: var(--u-text); }
+
+    .combobox-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding-inline-start: 7px; border-radius: 5px; background: var(--u-bg-active); line-height: 24px; overflow-wrap: anywhere; }
+    .combobox-chip button { width: 20px; height: 24px; color: var(--u-text-muted); }
+    .combobox-chip button:hover { color: var(--u-text); }
+
+    .combobox-popup {
+        position: fixed;
+        z-index: 30;
+        overflow: hidden;
+        border: 1px solid var(--u-border);
+        border-radius: var(--u-radius);
+        background: var(--u-bg-raised);
+        box-shadow: var(--u-shadow);
+    }
+    .combobox-popup ul { max-height: 280px; padding: 4px; overflow-y: auto; overscroll-behavior: contain; }
+    .combobox-popup ul:empty { display: none; }
+    .combobox-popup ul[aria-busy="true"] { opacity: 0.6; }
+    .combobox-popup li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: calc(var(--u-radius) - 3px); cursor: pointer; }
+    .combobox-popup li.active { background: var(--u-bg-hover); }
+    .combobox-popup li[aria-selected="true"] { font-weight: 600; background: var(--u-bg-active); }
+    .combobox-popup li > span:not(.icon) { min-width: 0; overflow-wrap: anywhere; }
+    .combobox-popup small { margin-inline-start: auto; font-weight: 400; text-align: end; }
+    .combobox-popup svg.icon:not([data-color]) { color: var(--u-text-muted); }
+    .combobox-popup p { margin: 0; padding: 8px 12px; color: var(--u-text-muted); }
+
+    /* In a filter's menu, which is a popup already. */
+    [data-inline] .combobox-control { padding-inline: 4px; }
+    [data-inline] .combobox-popup { position: static; margin: 4px -4px 0; border: 0; box-shadow: none; }
+}

@@ -1,0 +1,2 @@
+{% load unchained %}{% sidebar_badges as badges %}{% for badge in badges %}<a href="{{ badge.url }}"><span class="badge"{% if badge.color %} data-color="{{ badge.color }}"{% endif %}>{{ badge.text }}</span></a>
+{% endfor %}

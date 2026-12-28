@@ -1,0 +1,9 @@
+{% load i18n unchained %}<details class="menu filter" data-filter-title="{{ title }}">
+<summary>{{ title|capfirst }}{% with summary=spec.get_summary %}{% if summary %} <b>{{ summary }}</b>{% endif %}{% endwith %}{% icon "chevron-down" %}</summary>
+<div class="menu-panel">{% if not spec.restricted %}<form action="?" method="get" class="filter-form" aria-label="{{ title|capfirst }}">
+{% for name, value in spec.hidden_parameters %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{{ spec.render_form }}
+{% if spec.submit_button %}<button type="submit" class="button">{% translate "Apply" %}</button>{% endif %}
+</form>{% endif %}
+{% if choices %}<ul>{% for choice in choices %}<li><a href="{{ choice.query_string|iriencode }}"{% if choice.selected %} aria-current="true"{% endif %}>{{ choice.display }}</a></li>{% endfor %}</ul>{% endif %}</div>
+</details>

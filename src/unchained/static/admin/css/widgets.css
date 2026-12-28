@@ -1,0 +1,90 @@
+/* Unchained: styles for the markup Django's admin widgets and their scripts produce. */
+@layer unchained.forms {
+    /* ---- Foreign key with add / change / view links ---- */
+    .related-widget-wrapper { display: flex; align-items: center; gap: 2px; width: 100%; }
+    .related-widget-wrapper > :is(select, .select2-container, .selector) { flex: 1; min-width: 0; margin-inline-end: 4px; }
+    .related-widget-wrapper-link { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; }
+    .related-widget-wrapper-link:not([href]) { opacity: 0.35; }
+    .related-widget-wrapper-link[href]:hover { background: var(--u-bg-active); }
+    .related-widget-wrapper-link img { width: 16px; height: 16px; }
+    .related-lookup { display: inline-block; width: 28px; height: 28px; vertical-align: middle; background: url(../img/search.svg) center no-repeat; }
+    :is(.vForeignKeyRawIdAdminField, .vManyToManyRawIdAdminField) { width: 160px; }
+
+    /* ---- Dates and times ---- */
+    p.datetime { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; margin: 0; }
+    p.datetime br { display: none; }
+    p.datetime label { font-weight: 400; color: var(--u-text-muted); }
+    p.datetime > span { white-space: nowrap; }
+    :is(.vDateField, .vTimeField) { width: 130px !important; }
+    p.datetime > input { grid-column: 2; }
+    p.datetime:has(.datetimeshortcuts) { grid-template-columns: auto auto 1fr; }
+    p.datetime:has(.datetimeshortcuts) > input { grid-column: 2; }
+    .datetimeshortcuts { font-size: 13px; color: var(--u-text-muted); white-space: nowrap; }
+    .datetimeshortcuts :is(.clock-icon, .date-icon) { display: inline-block; width: 24px; height: 24px; vertical-align: middle; background: center no-repeat; border-radius: 4px; }
+    .datetimeshortcuts button:hover span { background-color: var(--u-bg-active); }
+    .clock-icon { background-image: url(../img/icon-clock.svg) !important; }
+    .date-icon { background-image: url(../img/icon-calendar.svg) !important; }
+    .timezonewarning { font-size: 12px; }
+
+    :is(.calendarbox, .clockbox) {
+        position: absolute;
+        width: 260px;
+        margin: 0;
+        padding: 10px;
+        background: var(--u-bg-raised);
+        color: var(--u-text);
+        border: 1px solid var(--u-border-strong);
+        border-radius: var(--u-radius);
+        box-shadow: var(--u-shadow);
+        text-align: center;
+    }
+    :is(.calendarbox, .clockbox)::backdrop { background: transparent; }
+    .clockbox { width: 170px; }
+    .calendar table { width: 100%; }
+    .calendar caption { padding: 2px 0 8px; font-weight: 600; }
+    .calendar th { padding: 4px 0; font-size: 12px; font-weight: 400; text-align: center; color: var(--u-text-muted); }
+    .calendar td { padding: 1px; }
+    :is(.calendar td, .timelist) a { display: block; padding: 5px 0; border-radius: 6px; color: var(--u-text); text-decoration: none; }
+    :is(.calendar td, .timelist, .calendar-shortcuts, .calendar-cancel) a:hover { background: var(--u-bg-active); }
+    .calendar .today a { font-weight: 700; color: var(--u-accent); }
+    .calendar .selected a { background: var(--u-primary); color: var(--u-primary-text); }
+    :is(.calendarnav-previous, .calendarnav-next) { position: absolute; top: 10px; width: 26px; height: 26px; border-radius: 6px; line-height: 24px; color: var(--u-text-muted); font-size: 0; }
+    .calendarnav-previous { inset-inline-start: 10px; }
+    .calendarnav-next { inset-inline-end: 10px; }
+    .calendarnav-previous::before { content: "‹"; font-size: 20px; }
+    .calendarnav-next::before { content: "›"; font-size: 20px; }
+    :is(.calendarnav-previous, .calendarnav-next):hover { background: var(--u-bg-active); text-decoration: none; }
+    .calendar-shortcuts { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--u-border); font-size: 13px; color: var(--u-text-muted); }
+    .calendar-cancel { margin: 6px 0 0; font-size: 13px; }
+    .calendar-cancel a { display: block; padding: 4px; border-radius: 6px; color: var(--u-text-muted); }
+    .clockbox h2 { margin-bottom: 6px; font-size: 13px; }
+
+    /* ---- filter_horizontal / filter_vertical ---- */
+    .selector { display: flex; gap: 8px; width: 100%; }
+    .selector.stacked { flex-direction: column; }
+    :is(.selector-available, .selector-chosen) { display: flex; flex: 1; flex-direction: column; min-width: 0; border: 1px solid var(--u-border-strong); border-radius: var(--u-radius); overflow: hidden; }
+    :is(.selector-available-title, .selector-chosen-title) { padding: 8px 10px 0; }
+    .selector .helptext { display: none; }
+    .selector-filter { display: flex; margin: 0; padding: 8px 10px; border-bottom: 1px solid var(--u-border); }
+    .selector-filter label { display: none; }
+    .selector-filter input { flex: 1; min-width: 0; }
+    .selector select { flex: 1; min-height: 200px; padding: 6px; border: 0; border-radius: 0; background: none; }
+    .selector option { padding: 3px 6px; border-radius: 4px; }
+    :is(.selector-chooseall, .selector-clearall) { padding: 7px 10px; border-top: 1px solid var(--u-border); font-size: 13px; color: var(--u-text-muted); }
+    :is(.selector-chooseall, .selector-clearall):enabled:hover { background: var(--u-bg-hover); color: var(--u-text); }
+    .selector button:disabled { opacity: 0.45; cursor: default; }
+    .selector-chooser { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+    .selector.stacked .selector-chooser { flex-direction: row; }
+    :is(.selector-add, .selector-remove) { width: 28px; height: 28px; border: 1px solid var(--u-border-strong); border-radius: 6px; font-size: 0; }
+    :is(.selector-add, .selector-remove):enabled:hover { background: var(--u-bg-active); }
+    .selector-add::before { content: "→"; font-size: 14px; }
+    .selector-remove::before { content: "←"; font-size: 14px; }
+    .stacked .selector-add::before { content: "↓"; }
+    .stacked .selector-remove::before { content: "↑"; }
+    .list-footer-display { padding: 6px 10px; font-size: 13px; color: var(--u-text-muted); cursor: pointer; }
+    .selector-chosen:not(.selector-chosen--with-filtered) .list-footer-display { display: none; }
+
+    /* ---- URL and file inputs ---- */
+    :is(p.url, p.file-upload) { margin: 0; line-height: 2.2; font-size: 13px; color: var(--u-text-muted); }
+    .clearable-file-input { margin-inline-start: 10px; }
+}

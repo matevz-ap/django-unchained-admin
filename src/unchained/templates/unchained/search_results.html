@@ -1,0 +1,2 @@
+{% load unchained %}{% search_results as results %}{% for result in results %}<a href="{{ result.url }}">{{ result.icon }}<span>{{ result.title }}</span>{% if result.description %}<small>{{ result.description }}</small>{% endif %}</a>
+{% endfor %}

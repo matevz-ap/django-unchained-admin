@@ -1,0 +1,5 @@
+{% load i18n unchained %}<button type="button" class="palette-button" data-open-palette title="{% translate 'Search' %}">{% icon "search" %}{% translate "Search" %}<kbd>⌘K</kbd></button>
+<nav aria-label="{% translate 'Sidebar' %}">
+{% sidebar_sections as sections %}{% for section in sections %}{% if section.title %}<h2>{{ section.title }}</h2>
+{% endif %}{% for item in section.items %}<a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}{% if item.search %} data-search{% endif %}{% if item.has_badge %} data-badge="{% url 'admin:index' %}"{% endif %} title="{{ item.title }}">{% icon item.icon %}{{ item.title }}</a>
+{% endfor %}{% endfor %}</nav>

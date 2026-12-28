@@ -1,0 +1,1 @@
+<div class="filter-options">{% for option in options %}<label><input type="checkbox" name="{{ filter.lookup }}" value="{{ option.value }}"{% if option.checked %} checked{% endif %}>{{ option.label }}{% if option.count is not None %} <small>{{ option.count }}</small>{% endif %}</label>{% endfor %}</div>

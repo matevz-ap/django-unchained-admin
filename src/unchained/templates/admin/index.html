@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_filters unchained %}
+
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block coltype %}colMS{% endblock %}
+{% block breadcrumbs %}<ol class="breadcrumbs"><li aria-current="page">{% translate 'Home' %}</li></ol>{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  {% include "admin/app_list.html" %}
+</div>
+{% endblock %}
+
+{% block sidebar %}
+{% load log %}{% get_admin_log 10 as admin_log for_user user %}
+<div id="content-related">
+  <h2>{% translate 'Recent actions' %}</h2>
+  {% for entry in admin_log %}{% if forloop.first %}<ul class="activity">{% endif %}
+  <li>{% if entry.is_addition %}{% icon "plus" color="green" %}{% elif entry.is_deletion %}{% icon "trash-2" color="red" %}{% else %}{% icon "pencil" %}{% endif %}
+    {% if entry.is_deletion or not entry.get_admin_url %}<span>{{ entry.object_repr|to_object_display_value }}</span>{% else %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr|to_object_display_value }}</a>{% endif %}
+    <small>{% if entry.content_type %}{{ entry.content_type.name|capfirst }}{% else %}{% translate 'Unknown content' %}{% endif %} · {{ entry.action_time|timesince }}</small></li>
+  {% if forloop.last %}</ul>{% endif %}{% empty %}<p>{% translate 'None available' %}</p>{% endfor %}
+</div>
+{% endblock %}

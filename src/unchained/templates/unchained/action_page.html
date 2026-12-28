@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls admin_filters %}
+{% block extrahead %}{{ block.super }}{% if media %}{% csp_nonce_attr media %}{% endif %}{% endblock %}
+{% block breadcrumbs %}<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+<li><a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a></li>
+<li aria-current="page">{{ title }}</li>
+</ol>{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}{% include "unchained/action_form.html" %}{% endblock %}
