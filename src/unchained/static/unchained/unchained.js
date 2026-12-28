@@ -567,10 +567,12 @@
         }
 
         dialog.addEventListener("palette-open", () => {
+            const urls = new Set();
             pages = [
                 ...document.querySelectorAll("#sidebar nav a"),
                 ...(document.getElementById("unlisted-models")?.content.children ?? []),
-            ].map((link) => {
+                ...document.querySelectorAll("#sidebar [data-site-link]"),
+            ].filter(({ href }) => !urls.has(href) && urls.add(href)).map((link) => {
                 const emoji = link.querySelector("span.icon")?.textContent ?? "";
                 const text = link.cloneNode(true);
                 text.querySelector(".badge")?.remove();

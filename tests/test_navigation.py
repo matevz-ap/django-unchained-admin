@@ -414,6 +414,26 @@ class SidebarTests(AdminTestCase):
     def test_custom_links_and_permissions(self):
         self.assertEqual(self.nav()[0], ["https://example.com", "/admin/password_change/"])
 
+    def test_site_links(self):
+        links = [
+            {"title": "Docs", "icon": "book", "link": "https://example.com"},
+            {"title": "Pw", "link": "password_change"},
+            {"title": "No", "link": "/no", "permission": lambda request: False},
+            "tasks.Team",
+        ]
+        with override_settings(UNCHAINED={"SITE_LINKS": links}):
+            html = self.get()
+        self.assertEqual(
+            re.findall(r'<a href="([^"]+)" data-site-link', html),
+            ["https://example.com", "/admin/password_change/", "/admin/tasks/team/"],
+        )
+        self.assertLess(html.index("data-site-link"), html.index('id="logout-form"'))
+        with override_settings(UNCHAINED={}):
+            self.assertNotIn("data-site-link", self.get())
+        links = [{"title": "Docs", "icon": "bok", "link": "/docs"}]
+        with override_settings(UNCHAINED={"SITE_LINKS": links}):
+            self.assertIn("SITE_LINKS item 'Docs'", checks.check_icons(None)[0].msg)
+
     def test_models_without_permission_are_hidden(self):
         staff = get_user_model().objects.create_user("staff", password="x", is_staff=True)
         staff.user_permissions.add(Permission.objects.get(codename="view_issue"))

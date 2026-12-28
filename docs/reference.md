@@ -615,11 +615,15 @@ UNCHAINED = {
         "auth",  # every model of an app
         "*",  # everything not listed elsewhere
     ],
+    "SITE_LINKS": [  # in the menu under the site name
+        {"title": "Handbook", "icon": "book-open", "link": "https://example.com/handbook"},
+    ],
     "PAGE_MENUS": [{"items": ["auth.User", "auth.Group"]}],  # see "Page menus"
 }
 ```
 
-The site name comes from `admin.site.site_header`.
+The site name comes from `admin.site.site_header`. `"SITE_LINKS"` take the same options as sidebar
+items, except for `badge`, and can be found with ⌘K too.
 
 ### Search
 

@@ -16,6 +16,8 @@ DEFAULTS = {
     "ICONS": {},
     # Sidebar sections, see nav.py. None = Home + one section per app.
     "SIDEBAR": None,
+    # Links in the menu under the site name, with the same options as the sidebar's items.
+    "SITE_LINKS": [],
     # Menus that link the pages of several models, see page_menus.py.
     "PAGE_MENUS": [],
     # Static paths loaded on every admin page, after the theme's own files.

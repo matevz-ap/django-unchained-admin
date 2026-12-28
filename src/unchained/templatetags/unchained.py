@@ -135,6 +135,15 @@ def sidebar_sections(context):
 
 
 @register.simple_tag(takes_context=True)
+def site_links(context):
+    """UNCHAINED["SITE_LINKS"], for the menu under the site name."""
+    if not (specs := conf.get("SITE_LINKS")) or not (request := _request(context)):
+        return []
+    builder = nav.Builder(request, context.get("available_apps") or [])
+    return [item for item in map(builder.item, specs) if item]
+
+
+@register.simple_tag(takes_context=True)
 def unlisted_models(context):
     """Models that the sidebar leaves out, for the ⌘K search. Known once the sidebar is built."""
     return getattr(_request(context), "_unchained_unlisted", [])

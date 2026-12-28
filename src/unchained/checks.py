@@ -28,6 +28,12 @@ def _configured_icons():
                         f"SIDEBAR item {str(item.get('title') or item.get('model'))!r}",
                         item.get("icon"),
                     )
+    for item in conf.get("SITE_LINKS"):
+        if isinstance(item, dict):
+            yield (
+                f"SITE_LINKS item {str(item.get('title') or item.get('model'))!r}",
+                item.get("icon"),
+            )
     for group in conf.get("PAGE_MENUS"):
         for item in group["items"] if isinstance(group, dict) and "items" in group else ():
             if isinstance(item, dict):

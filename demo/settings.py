@@ -64,6 +64,13 @@ UNCHAINED = {
         },
         "*",
     ],
+    "SITE_LINKS": [
+        {
+            "title": "Documentation",
+            "icon": "book-open",
+            "link": "https://github.com/matevz-ap/django-unchained-admin#readme",
+        },
+    ],
     "PAGE_MENUS": [
         {
             "object": "tasks.Project",

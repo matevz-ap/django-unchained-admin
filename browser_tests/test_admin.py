@@ -141,6 +141,16 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         self.assertTrue(popup.value.url.startswith(self.url + "?project__id__exact="))
         popup.value.close()
 
+    def test_palette_finds_site_links_once(self):
+        page = self.page
+        links = ["tasks.Issue", {"title": "Handbook", "icon": "book-open", "link": "/handbook"}]
+        with override_settings(UNCHAINED={"SITE_LINKS": links}):
+            page.goto(self.url)
+        page.keyboard.press("Control+k")
+        palette = page.locator("#palette")
+        expect(palette.get_by_role("link", name="Handbook", exact=True)).to_be_visible()
+        expect(palette.get_by_role("link", name="Issues", exact=True)).to_have_count(1)
+
     @override_settings(UNCHAINED={"SIDEBAR": [{"items": ["home", "tasks.Issue"]}]})
     def test_palette_finds_models_that_are_not_in_the_sidebar(self):
         page = self.page
