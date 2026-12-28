@@ -294,7 +294,12 @@
         background: var(--u-bg-sidebar);
         border-inline-end: 1px solid var(--u-border);
     }
-    .sidebar nav h2 { margin: 18px 8px 4px; font-size: 12px; font-weight: 500; color: var(--u-text-muted); }
+    .sidebar nav h2 { margin-top: 14px; font-size: 12px; font-weight: 500; color: var(--u-text-muted); }
+    .nav-section button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 4px 8px; border-radius: var(--u-radius); text-align: start; }
+    .nav-section button:hover { color: var(--u-text); }
+    .nav-section .chevron { width: 14px; height: 14px; transition: rotate 0.12s; }
+    @media (hover: hover) { .nav-section:not(.closed) button:not(:hover, :focus-visible) .chevron { opacity: 0; } }
+    .nav-section.closed a:not([aria-current]) { display: none; } /* the current page stays in sight */
     .sidebar nav a, .palette-button {
         display: block;
         width: 100%;
@@ -361,7 +366,9 @@
 
             :is(nav a, .palette-button) { position: relative; text-overflow: clip; }
             kbd { display: none; }
-            nav h2 { height: 1px; margin: 10px 4px; overflow: hidden; background: var(--u-border); color: transparent; }
+            nav h2 { height: 1px; margin: 10px 4px; overflow: hidden; background: var(--u-border); }
+            nav h2 button { visibility: hidden; }
+            .nav-section.closed a { display: block; } /* there is no title to open it with */
             nav .badge {
                 position: absolute;
                 top: 5px;

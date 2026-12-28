@@ -354,13 +354,21 @@ class PageMenuTests(AdminTestCase):
 class SidebarTests(AdminTestCase):
     def nav(self):
         html = self.get().split('<nav aria-label="Sidebar">')[1].split("</nav>")[0]
-        return re.findall(r'<a href="([^"]+)"', html), re.findall(r"<h2>([^<]+)</h2>", html), html
+        titles = re.findall(r"<h2><button[^>]*>([^<]+)<", html)
+        return re.findall(r'<a href="([^"]+)"', html), titles, html
 
     def test_configured_sections_then_remaining_apps(self):
         links, titles, html = self.nav()
         self.assertEqual(titles, ["Setup", "Authentication and Authorization"])
         self.assertEqual(links.count(self.url), 1)
         self.assertRegex(html, rf'<a href="{self.url}" aria-current="page"')
+
+    def test_closed_sections_come_from_the_cookie(self):
+        self.assertNotIn("closed", self.nav()[2])
+        self.client.cookies["unchained_closed_sections"] = "Authentication%20and%20Authorization&x"
+        html = self.nav()[2]
+        self.assertEqual(html.count('aria-expanded="false"'), 1)
+        self.assertIn('class="nav-section closed" data-title="Authentication and Auth', html)
 
     @override_settings(UNCHAINED={})
     def test_default_lists_every_app(self):

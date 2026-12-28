@@ -642,6 +642,11 @@ def search(request, term):
 It is called shortly after the user stops typing. Check permissions and limit the number of results
 yourself, as above.
 
+### Collapsible sections
+
+A click on the title of a sidebar section hides its links, except the one to the current page.
+Closed sections are remembered per browser in a cookie. Sections without a title are always open.
+
 ### Collapsed sidebar
 
 "Collapse sidebar" in the menu under the site name leaves only the icons, with the titles as

@@ -156,6 +156,21 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         page.keyboard.press("Enter")
         page.wait_for_url("**" + reverse("admin:tasks_project_changelist"))
 
+    def test_closed_sidebar_section_is_remembered(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("admin:tasks_team_changelist"))
+        sidebar = page.locator("#sidebar")
+        title = sidebar.get_by_role("button", name="Setup")
+        title.click()
+        for _ in range(2):
+            expect(title).to_have_attribute("aria-expanded", "false")
+            expect(sidebar.get_by_role("link", name="Labels")).not_to_be_visible()
+            expect(sidebar.get_by_role("link", name="Teams")).to_be_visible()  # the current page
+            page.reload()
+        title.click()
+        page.reload()
+        expect(sidebar.get_by_role("link", name="Labels")).to_be_visible()
+
     def test_date_picker_is_above_the_save_bar(self):
         page = self.page
         page.goto(self.live_server_url + f"/admin/tasks/issue/{self.issue_pk}/change/")

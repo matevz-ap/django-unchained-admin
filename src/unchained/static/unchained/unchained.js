@@ -14,12 +14,16 @@
     };
     const root = document.documentElement;
     const palette = () => document.getElementById("palette");
+    /* For state the server renders, so there is no flash. An empty value removes the cookie. */
+    function setCookie(name, value) {
+        document.cookie = `${name}=${value}; path=/; samesite=lax; max-age=${value ? 31536000 : 0}`;
+    }
 
     /* ---- Theme: stored in a cookie so the server renders it, with no flash ---- */
     function setTheme(theme) {
         if (theme === "system") delete root.dataset.theme;
         else root.dataset.theme = theme;
-        document.cookie = `unchained_theme=${theme}; path=/; samesite=lax; max-age=31536000`;
+        setCookie("unchained_theme", theme);
         markTheme();
     }
     function markTheme() {
@@ -34,13 +38,23 @@
         const collapsed = root.dataset.sidebar !== "collapsed";
         if (collapsed) root.dataset.sidebar = "collapsed";
         else delete root.dataset.sidebar;
-        document.cookie = `unchained_sidebar=${collapsed ? "collapsed" : ""}; path=/; samesite=lax; max-age=${collapsed ? 31536000 : 0}`;
+        setCookie("unchained_sidebar", collapsed ? "collapsed" : "");
         const menu = button.closest("details.menu");
         if (menu) {
             menu.open = false;
             menu.querySelector("summary").focus();
         }
     }
+
+    /* ---- Collapsible sidebar sections: a cookie as well ---- */
+    document.addEventListener("click", (event) => {
+        const button = event.target.closest(".nav-section h2 button");
+        if (!button) return;
+        const closed = button.closest(".nav-section").classList.toggle("closed");
+        button.setAttribute("aria-expanded", !closed);
+        const sections = [...document.querySelectorAll(".nav-section.closed")];
+        setCookie("unchained_closed_sections", sections.map((item) => encodeURIComponent(item.dataset.title)).join("&"));
+    });
 
     function openPalette() {
         const dialog = palette();

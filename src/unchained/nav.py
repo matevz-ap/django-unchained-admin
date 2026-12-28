@@ -13,6 +13,8 @@ permissions are respected and no extra queries are made. Badges are the exceptio
 sidebar only has a place for them; unchained.js fetches them once the page is shown.
 """
 
+from urllib.parse import unquote
+
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext as _
 
@@ -120,6 +122,11 @@ class Builder:
         sections = [s for s in sections if s != "*" and s["items"]]
         for item in (item for section in sections for item in section["items"]):
             item["has_badge"] = bool(item.get("badge"))  # templates would call the badge itself
+        # The titles of the sections the user closed, written by unchained.js.
+        closed = self.request.COOKIES.get("unchained_closed_sections", "").split("&")
+        closed = {unquote(title) for title in closed}
+        for section in sections:
+            section["closed"] = bool(section["title"]) and str(section["title"]) in closed
         self.mark_active(sections)
         return sections
 
