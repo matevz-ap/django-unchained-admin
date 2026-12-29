@@ -1,73 +1,102 @@
 "use strict";
 /*
- * Change forms in a sheet over the list. The form is a page of its own, in a frame, because
- * Django's scripts and those of widgets set up a form once, when its page loads.
+ * Pages in a sheet over this one: change forms opened from the list (change_form_sheet), and the
+ * page of any a[data-sheet]. They are in a frame, because Django's scripts and those of widgets
+ * set up a form once, when its page loads.
  */
 (() => {
-    const getSheet = () => document.getElementById("form-sheet");
+    const sheet = document.getElementById("sheet");
+    if (!sheet) return;
+    const fullPage = sheet.querySelector("[data-full-page]");
+    const body = sheet.querySelector(".sheet-body");
     const wide = matchMedia("(min-width: 901px)"); // smaller screens get the full page
+    const opensElsewhere = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
     function isChangeLink(link) {
-        const [before, after] = getSheet().dataset.url.split("__pk__");
+        const url = document.getElementById("changelist")?.dataset.formSheet;
+        if (!url || !link.closest("#result_list")) return false;
+        const [before, after] = url.split("__pk__");
         const { origin, pathname } = link;
         return origin === location.origin && pathname.startsWith(before) && pathname.endsWith(after)
             && /^[^/]+$/.test(pathname.slice(before.length, pathname.length - after.length));
     }
 
-    function open(link) {
-        const sheet = getSheet();
+    function open(link, isForm) {
         const url = new URL(link.href);
-        url.searchParams.set("_popup", "1");
-        url.searchParams.set("_sheet", "1");
+        if (isForm) {
+            url.searchParams.set("_popup", "1");
+            url.searchParams.set("_sheet", "1");
+        }
+        const label = link.title || link.textContent.trim();
         const frame = document.createElement("iframe");
-        frame.title = link.textContent.trim();
+        frame.title = label;
         frame.src = url;
-        frame.addEventListener("load", () => onLoad(sheet, frame, link));
-        sheet.querySelector("[data-full-page]").href = link.href;
-        sheet.querySelector(".sheet-body").replaceChildren(frame);
+        const state = { link, isForm, url: link.href, page: null };
+        for (const type of ["unchained:ready", "load"]) {
+            frame.addEventListener(type, () => onReady(frame, state));
+        }
+        fullPage.href = link.href;
+        fullPage.target = link.target;
+        sheet.setAttribute("aria-label", label);
+        sheet.classList.toggle("page", !isForm);
+        body.replaceChildren(frame);
         sheet.setAttribute("aria-busy", "true");
         sheet.showModal();
     }
 
-    /* Also called when the form comes back with errors, or was saved. */
-    function onLoad(sheet, frame, link) {
+    /* For every page the frame shows, e.g. when a form comes back with errors, or was saved. */
+    function onReady(frame, state) {
         const page = frame.contentDocument;
         if (!page) { // may not be shown in a frame, e.g. the login page or an error
-            location.assign(link.href);
+            location.assign(state.url);
             return;
         }
+        if (page === state.page) return; // "load", after "unchained:ready"
+        state.page = page;
         if (page.documentElement.dataset.sheetDone !== undefined) {
             sheet.close();
-            refreshList(link.pathname);
+            refreshList(state.link.pathname);
             return;
         }
+        if (!state.isForm) fullPage.href = page.URL;
+        frame.dataset.ready = "";
         sheet.removeAttribute("aria-busy");
-        // Not if the user is in the form already: that would take the focus from their field.
+        // Not if the user is in the page already: that would take the focus from their field.
         if (document.activeElement !== frame) frame.focus();
         page.addEventListener("click", (event) => {
             const clicked = event.target.closest("a[href]");
             if (!clicked || event.defaultPrevented) return;
-            if (clicked.matches(".closelink")) {
+            if (state.isForm && clicked.matches(".closelink")) {
                 event.preventDefault();
-                close(sheet);
-            } else if (!clicked.target && !clicked.getAttribute("href").startsWith("#")) {
+                close();
+            } else if (clicked.target || clicked.getAttribute("href").startsWith("#")) {
+                // The browser's own behaviour is right.
+            } else if (state.isForm) {
                 clicked.target = "_top"; // other pages don't belong in the sheet
+            } else if (/^https?:$/.test(clicked.protocol) && !clicked.hasAttribute("download") && !opensElsewhere(event)) {
+                state.url = clicked.href;
+                sheet.setAttribute("aria-busy", "true");
             }
         });
         page.addEventListener("keydown", (event) => {
             if (event.key !== "Escape" || event.defaultPrevented) return;
             if (page.querySelector("dialog[open]")) return; // e.g. Django's calendar: close that first
             event.preventDefault();
-            close(sheet);
+            close();
         });
     }
 
-    function close(sheet) {
-        const page = sheet.querySelector("iframe")?.contentWindow;
+    function close() {
+        const page = body.querySelector("iframe")?.contentWindow;
         let unchanged = true;
         try {
-            // form.js cancels this if there are unsaved changes.
+            // form.js cancels this if there are unsaved changes. Other pages can do the same.
             unchanged = page.dispatchEvent(new page.CustomEvent("unchained:close", { cancelable: true }));
+            // They may not have a script for it, so don't lose a text at least.
+            if (sheet.matches(".page")) {
+                unchanged &&= [...page.document.querySelectorAll("textarea")]
+                    .every((field) => field.value === field.defaultValue);
+            }
         } catch { /* nothing of ours in the frame */ }
         if (unchanged || confirm(sheet.dataset.confirm)) sheet.close();
     }
@@ -100,33 +129,32 @@
         scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
     }
 
-    /* On the document, because htmx replaces the list and the sheet. */
+    /* On the document, because htmx replaces the list. */
     document.addEventListener("click", (event) => {
-        const { target } = event;
-        const sheet = getSheet();
-        if (!sheet || event.defaultPrevented) return;
-        if (target === sheet || target.closest("#form-sheet [data-close]")) { // the backdrop or the button
-            close(sheet);
-            return;
-        }
-        const link = target.closest("#result_list a[href]");
-        if (!link || link.target || !wide.matches || !isChangeLink(link)) return;
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (event.defaultPrevented) return;
+        const link = event.target.closest('#result_list a[href], a[data-sheet][href]:not([href=""])');
+        if (!link || !wide.matches || opensElsewhere(event)) return;
+        const isPage = link.dataset.sheet !== undefined;
+        const isForm = isChangeLink(link);
+        if (!isPage && (!isForm || link.target)) return;
         event.preventDefault();
-        open(link);
+        open(link, isForm);
     });
-    document.addEventListener("keydown", (event) => {
+    sheet.addEventListener("click", (event) => {
+        if (event.target === sheet || event.target.closest("[data-close]")) close(); // the backdrop or the button
+    });
+    sheet.addEventListener("keydown", (event) => {
         // Not left to "cancel", which browsers don't always let a page prevent.
-        if (event.key !== "Escape" || !event.target.closest?.("#form-sheet")) return;
+        if (event.key !== "Escape") return;
         event.preventDefault();
-        close(getSheet());
+        close();
     });
-    document.addEventListener("cancel", (event) => {
-        if (event.target.id !== "form-sheet") return;
+    sheet.addEventListener("cancel", (event) => {
         event.preventDefault();
-        close(event.target);
-    }, true); // doesn't bubble, like "close"
-    document.addEventListener("close", (event) => {
-        if (event.target.id === "form-sheet") event.target.querySelector(".sheet-body").replaceChildren();
-    }, true);
+        close();
+    });
+    sheet.addEventListener("close", () => {
+        sheet.removeAttribute("aria-busy");
+        body.replaceChildren();
+    });
 })();

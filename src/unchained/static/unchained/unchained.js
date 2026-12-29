@@ -13,6 +13,10 @@
         },
     };
     const root = document.documentElement;
+    // For sheet.js, if this page is in a sheet: "load" would wait for every image.
+    document.addEventListener("DOMContentLoaded", () => {
+        window.frameElement?.dispatchEvent(new CustomEvent("unchained:ready"));
+    });
     const palette = () => document.getElementById("palette");
     /* For state the server renders, so there is no flash. An empty value removes the cookie. */
     function setCookie(name, value) {

@@ -272,7 +272,7 @@
     #content > h1 + h2 { font-size: 20px; margin-bottom: 20px; overflow-wrap: anywhere; }
 
     /* A thin bar while htmx is loading. */
-    body:has(.htmx-request)::before, #form-sheet[aria-busy="true"]::before {
+    body:has(.htmx-request)::before, #sheet[aria-busy="true"]::before {
         content: "";
         position: fixed;
         z-index: 50;
@@ -282,7 +282,7 @@
         animation: u-load 1.2s ease-in-out infinite;
     }
     @keyframes u-load { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-    @media (prefers-reduced-motion: reduce) { body:has(.htmx-request)::before, #form-sheet[aria-busy="true"]::before { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { body:has(.htmx-request)::before, #sheet[aria-busy="true"]::before { animation: none; } }
 
     /* ---- Sidebar ---- */
     .sidebar {
@@ -559,7 +559,7 @@
     .filter-range input { color: var(--u-text); }
 
     /* All filters, in a panel at the side. The script turns the menus into open sections. */
-    :is(#filter-panel, #form-sheet) {
+    :is(#filter-panel, #sheet) {
         position: fixed;
         inset-block: 0;
         inset-inline: auto 0;
@@ -575,18 +575,19 @@
         color: var(--u-text);
         box-shadow: var(--u-shadow);
     }
-    :is(#filter-panel, #form-sheet)::backdrop { background: rgb(0 0 0 / 12%); }
-    :is(#filter-panel, #form-sheet) > div { display: flex; flex-direction: column; height: 100%; }
-    :is(#filter-panel, #form-sheet) :is(header, footer) { display: flex; align-items: center; justify-content: space-between; min-height: 49px; padding: 8px 16px; }
-    :is(#filter-panel, #form-sheet) header { border-bottom: 1px solid var(--u-border); }
+    :is(#filter-panel, #sheet)::backdrop { background: rgb(0 0 0 / 12%); }
+    :is(#filter-panel, #sheet) > div { display: flex; flex-direction: column; height: 100%; }
+    :is(#filter-panel, #sheet) :is(header, footer) { display: flex; align-items: center; justify-content: space-between; min-height: 49px; padding: 8px 16px; }
+    :is(#filter-panel, #sheet) header { border-bottom: 1px solid var(--u-border); }
     #filter-panel footer { border-top: 1px solid var(--u-border); }
     #filter-panel h2 { margin: 0; font-size: 15px; font-weight: 600; }
 
-    /* A change form over the list. */
-    #form-sheet { width: min(820px, 100vw - 80px); overflow: hidden; background: var(--u-bg); }
+    /* A change form or another page, over this one. */
+    #sheet { width: min(820px, 100vw - 80px); overflow: hidden; background: var(--u-bg); }
+    #sheet.page { width: min(1080px, 100vw - 80px); }
     .sheet-body { flex: 1; min-height: 0; }
     .sheet-body iframe { display: block; width: 100%; height: 100%; border: 0; }
-    [aria-busy="true"] > div > .sheet-body iframe { opacity: 0; } /* no white flash in dark mode */
+    .sheet-body iframe:not([data-ready]) { opacity: 0; } /* no white flash in dark mode */
 
     /* The sections of the filter panel. */
     .filter-sections { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
@@ -602,7 +603,7 @@
     /* Checkboxes apply at once, unless that would load a new page and close the panel. */
     [hx-boost\:inherited] .filter-sections .filter-form:has(.filter-options) .button { display: none; }
     @media (prefers-reduced-motion: no-preference) {
-        :is(#filter-panel:not(.reopened), #form-sheet)[open] { animation: u-panel .16s ease-out; }
+        :is(#filter-panel:not(.reopened), #sheet)[open] { animation: u-panel .16s ease-out; }
         @keyframes u-panel { from { opacity: 0; translate: 24px; } }
     }
 

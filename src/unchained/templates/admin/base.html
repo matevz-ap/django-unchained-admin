@@ -11,7 +11,8 @@
 {% for path in shell.styles %}<link rel="stylesheet" href="{% static path %}" {% csp_nonce_attr %}>
 {% endfor %}<script src="{% static "unchained/vendor/htmx.min.js" %}" defer {% csp_nonce_attr %}></script>
 <script src="{% static "unchained/unchained.js" %}" defer {% csp_nonce_attr %}></script>
-{% if adminform or cl.formset %}<script src="{% static "unchained/form.js" %}" defer {% csp_nonce_attr %}></script>
+{% if has_permission and not is_popup %}<script src="{% static "unchained/sheet.js" %}" defer {% csp_nonce_attr %}></script>
+{% endif %}{% if adminform or cl.formset %}<script src="{% static "unchained/form.js" %}" defer {% csp_nonce_attr %}></script>
 {% endif %}{% for path in shell.scripts %}<script src="{% static path %}" defer {% csp_nonce_attr %}></script>
 {% endfor %}{% block extrahead %}{% endblock %}
 {% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
@@ -64,7 +65,7 @@
 {% block footer %}{% endblock %}
 </main>
 {% if shell.partial %}<svg id="icons-partial" class="sprite" hx-swap-oob="true">{% icon_sprite %}</svg>
-{% else %}{% if has_permission and not is_popup %}{% include "unchained/palette.html" %}{% endif %}
+{% else %}{% if has_permission and not is_popup %}{% include "unchained/palette.html" %}{% include "unchained/sheet.html" %}{% endif %}
 {% block extrabody %}{% endblock extrabody %}
 <svg class="sprite">{% icon_sprite %}</svg><svg id="icons-partial" class="sprite"></svg>
 </body>

@@ -387,7 +387,7 @@ def row_actions_url(cl):
 
 @register.simple_tag
 def change_form_sheet_url(cl):
-    """The URL of the forms that sheet.js opens over the list, or "" to leave their links alone."""
+    """The URL of the forms that sheet.js opens from the list, or "" to leave their links alone."""
     # A plain ModelAdmin with the attribute doesn't have the view for it.
     supported = hasattr(cl.model_admin, "row_actions_view")
     if not supported or not cl.model_admin.change_form_sheet or cl.is_popup or cl.formset:

@@ -1,5 +1,6 @@
 """Optional Chromium tests. The Django test runner supplies a temporary database and server."""
 
+import re
 from functools import partial
 from unittest import mock
 from urllib.parse import parse_qsl
@@ -61,7 +62,7 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         page = self.page
         page.locator("#action-toggle").check()
         page.get_by_role("link", name="Regular task").click()
-        sheet = page.frame_locator("#form-sheet iframe")
+        sheet = page.frame_locator("#sheet iframe")
         team = sheet.get_by_role("combobox", name="team", exact=True)
         team.fill("Studio")
         sheet.get_by_role("option", name="Studio").click()
@@ -78,7 +79,69 @@ class AdminBrowserTests(StaticLiveServerTestCase):
             page.locator("#result_list").get_by_role("link", name="Updated task")
         ).to_be_visible()
         expect(page.locator(".selection-bar")).to_contain_text("2 selected")
-        expect(page.locator("#form-sheet")).not_to_be_visible()
+        expect(page.locator("#sheet")).not_to_be_visible()
+
+    def open_overview(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("admin:tasks_project_changelist"))
+        page.get_by_role("link", name="Overview").click()
+        frame = page.frame_locator("#sheet iframe")
+        expect(frame.get_by_role("heading", name="Summer")).to_be_visible()
+        return frame
+
+    def test_page_in_a_sheet(self):
+        page = self.page
+        frame = self.open_overview()
+        list_url = page.url
+        sheet = page.locator("#sheet")
+        full_page = sheet.get_by_role("link", name="Open full page")
+        frame.get_by_role("link", name="Issues").click()  # stays in the sheet
+        expect(frame.get_by_text("No issues.")).to_be_visible()
+        expect(sheet).not_to_have_attribute("aria-busy", "true")
+        expect(full_page).to_have_attribute("href", re.compile(r"/overview/\?issues$"))
+        page.keyboard.press("Escape")
+        expect(sheet).not_to_be_visible()
+        expect(page.locator("#sheet iframe")).to_have_count(0)
+        expect(page.get_by_role("link", name="Overview")).to_be_focused()
+        self.assertEqual(page.url, list_url)
+
+    def test_page_in_a_sheet_asks_before_losing_a_text(self):
+        page = self.page
+        frame = self.open_overview()
+        frame.locator("#content").evaluate("el => el.append(document.createElement('textarea'))")
+        frame.locator("textarea").fill("A note")
+        sheet = page.locator("#sheet")
+        questions = []
+        page.once("dialog", lambda dialog: (questions.append(dialog.message), dialog.dismiss()))
+        sheet.get_by_role("button", name="Close").click()
+        expect(sheet).to_be_visible()
+        page.once("dialog", lambda dialog: (questions.append(dialog.message), dialog.accept()))
+        sheet.get_by_role("button", name="Close").click()
+        expect(sheet).not_to_be_visible()
+        self.assertEqual(questions, ["Close without saving your changes?"] * 2)
+
+    def test_page_that_may_not_be_framed_opens_in_full(self):
+        frame = self.open_overview()
+
+        def deny(route):  # like Django's clickjacking middleware, which the demo doesn't use
+            response = route.fetch()
+            route.fulfill(
+                response=response, headers={**response.headers, "x-frame-options": "DENY"}
+            )
+
+        self.page.route("**/admin/tasks/label/", deny)
+        frame.locator("#content").evaluate(
+            "el => el.insertAdjacentHTML('beforeend', '<a href=\"/admin/tasks/label/\">Labels</a>')"
+        )
+        frame.get_by_role("link", name="Labels").click()
+        expect(self.page).to_have_url(re.compile("/admin/tasks/label/$"))
+
+    def test_sheet_links_open_normally_on_small_screens(self):
+        page = self.page
+        page.set_viewport_size({"width": 800, "height": 800})
+        page.goto(self.live_server_url + reverse("admin:tasks_project_changelist"))
+        page.get_by_role("link", name="Overview").click()
+        expect(page).to_have_url(re.compile("/overview/$"))
 
     def test_editable_list_warns_only_for_unsaved_edits(self):
         page = self.page
@@ -175,7 +238,7 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         page.locator(".row-toggle button").first.click()
         expect(opened).to_have_count(1)
         page.get_by_role("link", name="Regular task").click()
-        frame = page.frame_locator("#form-sheet iframe")
+        frame = page.frame_locator("#sheet iframe")
         frame.locator('[name="_save"]').click()
         expect(page.locator(".messagelist")).to_contain_text("changed successfully")
         expect(opened).to_have_count(1)

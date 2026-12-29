@@ -15,9 +15,9 @@ Works with your existing `ModelAdmin` classes. Requires Django 5.2+ and Python 3
 Not on PyPI, so install a tagged version from GitHub:
 
 ```sh
-uv add "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin" --tag v0.5.0
+uv add "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin" --tag v0.6.0
 # or
-pip install "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin@v0.5.0"
+pip install "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin@v0.6.0"
 ```
 
 Then add it to your settings:
@@ -50,7 +50,7 @@ All of it is described in the [reference](docs/reference.md).
 
 - **Lists:** [grouping](docs/reference.md#grouped-lists), [totals](docs/reference.md#totals),
   [saved views](docs/reference.md#saved-views), [row panels](docs/reference.md#row-panels),
-  [more filters](docs/reference.md#filters) and [optional counts](docs/reference.md#large-tables)
+  [pages in a sheet](docs/reference.md#sheets), [more filters](docs/reference.md#filters) and [optional counts](docs/reference.md#large-tables)
 - **Forms:** [tabs, conditional fields, a sheet over the list](docs/reference.md#change-forms) and
   [autocompletes](docs/reference.md#autocompletes) without select2
 - **Actions:** [on rows, forms and lists](docs/reference.md#actions), with dialogs
@@ -77,7 +77,7 @@ columns and four filters, and none of the extras above.
 |---|---|---|---|
 | Django admin | 66 (6) KiB | 51 (11) KiB | 289 (86) KiB |
 | Unfold 0.110 | 362 (13) KiB | 354 (41) KiB | 687 (222) KiB |
-| unchained | 65 (6) KiB | 44 (10) KiB | 65 (21) KiB |
+| unchained | 66 (6) KiB | 45 (10) KiB | 74 (24) KiB |
 
 | Median server time, 100 rows | Simple columns | 12 custom columns |
 |---|---|---|
@@ -86,8 +86,7 @@ columns and four filters, and none of the extras above.
 | unchained | 6 ms | 17 ms |
 
 - Sizes cover the page and the CSS and JavaScript files it links to. Browsers cache those files, so
-  they mostly matter on the first visit. Extras add more: autocompletes 20 KiB and the sheet 6 KiB,
-  uncompressed. Forms also load Django's own scripts.
+  they mostly matter on the first visit. Extras add more: autocompletes 20 KiB, uncompressed. Forms also load Django's own scripts.
 - Times are for requests made in-process on an Apple M2 Pro, with Python 3.12, Django 6.1.4, 1,000
   rows in in-memory SQLite and `DEBUG=False`. They leave out the network and the browser.
 - The gain comes from rendering rows with less work. Slow queries and slow columns stay slow, and

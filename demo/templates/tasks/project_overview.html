@@ -1,0 +1,11 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<nav class="page-tabs">
+  <a href="?"{% if not show_issues %} aria-current="page"{% endif %}>Project</a>
+  <a href="?issues"{% if show_issues %} aria-current="page"{% endif %}>Issues</a>
+</nav>
+{% if show_issues %}<ul>{% for issue in issues %}<li><a href="{% url "admin:tasks_issue_change" issue.pk %}" target="_blank">{{ issue }}</a></li>{% empty %}<li>No issues.</li>{% endfor %}</ul>
+{% else %}<p>Team: {{ project.team }}</p>
+<p>Starts: {{ project.starts|date|default:"not planned" }}</p>
+{% endif %}
+{% endblock %}

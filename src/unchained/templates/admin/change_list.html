@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="{% static "admin/css/forms.css" %}" {% csp_nonce_attr %}>
 <script src="{% url 'admin:jsi18n' %}" {% csp_nonce_attr %}></script>{% endif %}
 {% csp_nonce_attr media.css %}{% endblock %}
-{% block extrahead %}{{ block.super }}{% list_js cl media as list_media %}{% csp_nonce_attr list_media %}{% change_form_sheet_url cl as sheet_url %}{% if sheet_url %}<script src="{% static "unchained/sheet.js" %}" defer {% csp_nonce_attr %}></script>{% endif %}{% endblock %}
+{% block extrahead %}{{ block.super }}{% list_js cl media as list_media %}{% csp_nonce_attr list_media %}{% endblock %}
 {% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} change-list{% endblock %}
 {% block coltype %}{% endblock %}
 
@@ -24,7 +24,7 @@
 <p class="errornote">{% blocktranslate count counter=cl.formset.total_error_count %}Please correct the error below.{% plural %}Please correct the errors below.{% endblocktranslate %}</p>
 {{ cl.formset.non_form_errors }}
 {% endif %}
-<div id="changelist">
+{% change_form_sheet_url cl as sheet_url %}<div id="changelist"{% if sheet_url %} data-form-sheet="{{ sheet_url }}"{% endif %}>
 {% list_view_links cl as views %}<div class="list-head">{% if menu.as_tabs %}{% include "unchained/page_tabs.html" %}{% endif %}
 {% block views %}{% if views %}<div {% hx_list cl %}>{% include "unchained/list_views.html" %}</div>{% endif %}{% endblock %}
 {% block totals %}{% list_totals cl as totals %}{% if totals %}{% include "unchained/totals.html" %}{% endif %}{% endblock %}</div>
@@ -59,9 +59,5 @@
 {% endblock %}
 {% block pagination %}<div class="changelist-footer">{% pagination cl %}{% if cl.formset and cl.result_count %}<input type="submit" name="_save" class="default" value="{% translate 'Save' %}">{% endif %}</div>{% endblock %}
 </form>
-{% change_form_sheet_url cl as sheet_url %}{% if sheet_url %}<dialog id="form-sheet" aria-label="{{ cl.opts.verbose_name|capfirst }}" data-url="{{ sheet_url }}" data-confirm="{% translate "Close without saving your changes?" %}"><div>
-  <header><a class="quiet" data-full-page>{% icon "maximize-2" %}{% translate "Open full page" %}</a><button type="button" class="icon-button" data-close aria-label="{% translate 'Close' %}">{% icon "x" %}</button></header>
-  <div class="sheet-body"></div>
-</div></dialog>
-{% endif %}</div>
+</div>
 {% endblock %}

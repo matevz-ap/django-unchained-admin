@@ -82,9 +82,9 @@ class SheetTests(AdminTestCase):
 
     def test_only_lists_that_ask_for_it(self):
         html = self.get()
-        self.assertIn('data-url="/admin/tasks/issue/__pk__/change/"', html)
-        self.assertIn("unchained/sheet.js", html)
-        self.assertIn('id="form-sheet"', self.get(headers=HTMX))
+        attribute = 'data-form-sheet="/admin/tasks/issue/__pk__/change/"'
+        self.assertIn(attribute, html)
+        self.assertIn(attribute, self.get(headers=HTMX))
         others = [self.get(self.url + "?_popup=1")]
         with mock.patch.object(IssueAdmin, "list_editable", ["due"]):
             others.append(self.get())
@@ -93,7 +93,26 @@ class SheetTests(AdminTestCase):
         with mock.patch.object(TeamAdmin, "change_form_sheet", True, create=True):
             others.append(self.get(reverse("admin:tasks_team_changelist")))
         for html in others:
-            self.assertNotIn("form-sheet", html)
+            self.assertNotIn("data-form-sheet", html)
+
+    def test_every_page_can_open_a_sheet(self):
+        for url in (self.url, self.form_url, reverse("admin:index")):
+            html = self.get(url)
+            self.assertEqual(html.count('<dialog id="sheet"'), 1)
+            self.assertIn("unchained/sheet.js", html)
+        self.assertNotIn('<dialog id="sheet"', self.get(headers=HTMX))  # it isn't replaced
+        self.client.logout()
+        html = self.get(reverse("admin:login"))
+        self.assertNotIn('id="sheet"', html)
+        self.assertNotIn("unchained/sheet.js", html)
+
+    def test_pages_in_the_sheet_have_none(self):
+        for url in (
+            self.sheet_url,
+            reverse("admin:tasks_project_overview", args=[self.project.pk]),
+        ):
+            html = self.get(url)
+            self.assertNotIn('id="sheet"', html)
             self.assertNotIn("unchained/sheet.js", html)
 
     def test_form_may_be_framed_only_in_the_sheet(self):

@@ -4,10 +4,12 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
-from django.urls import reverse
+from django.shortcuts import render
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from unchained.admin import (
     Autocomplete,
@@ -244,7 +246,7 @@ class IssueAdmin(ModelAdmin):
 @admin.register(Project)
 class ProjectAdmin(ModelAdmin):
     icon = "folder-kanban"
-    list_display = ["name", "start", "stage"]
+    list_display = ["name", "overview_link", "start", "stage"]
     list_group_by = "team"
     list_count = "on_demand"
     search_fields = ["name"]
@@ -254,6 +256,34 @@ class ProjectAdmin(ModelAdmin):
     def issues(self, request, obj):
         if admin.site.get_model_admin(Issue).has_view_or_change_permission(request):
             return reverse("admin:tasks_issue_changelist", query={"project__id__exact": obj.pk})
+
+    def get_urls(self):
+        view = self.admin_site.admin_view(xframe_options_sameorigin(self.overview))
+        return [
+            path("<int:pk>/overview/", view, name="tasks_project_overview"),
+            *super().get_urls(),
+        ]
+
+    def overview(self, request, pk):
+        """A page of its own, which the list opens in a sheet."""
+        project = self.get_visible_object(request, str(pk))
+        issues = admin.site.get_model_admin(Issue)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": project.name,
+            "is_popup": True,  # without the sidebar
+            "project": project,
+            "show_issues": "issues" in request.GET,
+            "issues": issues.get_queryset(request).filter(project=project)[:20]
+            if issues.has_view_or_change_permission(request)
+            else [],
+        }
+        return render(request, "tasks/project_overview.html", context)
+
+    @admin.display(description="Overview")
+    def overview_link(self, project):
+        url = reverse("admin:tasks_project_overview", args=[project.pk])
+        return format_html('<a href="{}" data-sheet>Overview</a>', url)
 
     @admin.display(description="Starts", ordering="starts")
     def start(self, project):

@@ -292,6 +292,8 @@ pages are sent with `X-Frame-Options: SAMEORIGIN`. If you set a Content Security
 `frame-src` and `frame-ancestors` must allow `'self'`; `frame-ancestors 'none'` makes rows open the
 full page instead.
 
+To open other pages this way, see [Sheets](#sheets).
+
 ### Unsaved changes
 
 Leaving a change form or an editable list with unsaved changes asks first. To turn that off, set `warn_unsaved = False` on an
@@ -347,6 +349,40 @@ related model. Tables respect the related admin's queryset and check each object
 Use the queryset for row restrictions so the limit applies to visible records.
 Override `has_permission(request)` on the panel to control access to the panel itself, or
 `get_list_panels(request)` on the admin to choose panels per request.
+
+## Sheets
+
+`data-sheet` on a link opens its page in a sheet over the current one, for example a dashboard about
+the row's object. It works in columns, panels and your own templates, on every admin page:
+
+```python
+@admin.display(description="Customer")
+def customer_link(self, order):
+    url = reverse("customer_dashboard", args=[order.customer_id])
+    return format_html('<a href="{}" data-sheet>{}</a>', url, order.customer)
+```
+
+The page is an ordinary view of yours, in a frame. It must allow that, and `is_popup` leaves out the
+sidebar if its template extends `admin/base_site.html`:
+
+```python
+@staff_member_required
+@xframe_options_sameorigin  # from django.views.decorators.clickjacking
+def customer_dashboard(request, pk):
+    customer = get_object_or_404(Customer, pk=pk)
+    context = {**admin.site.each_context(request), "customer": customer, "is_popup": True}
+    return render(request, "shop/customer_dashboard.html", context)
+```
+
+- Links in the page stay in the sheet, so it can have tabs. Add `target="_blank"` to those that
+  shouldn't. A page that can't be framed, like most of the admin, replaces the current one.
+- "Open full page" goes to the page the sheet shows. If the link has `target="_blank"`, it uses a new tab.
+- Small screens, and clicks with ⌘ or Ctrl, open the page as an ordinary link.
+- Closing asks first if a `<textarea>` was changed. To check something else, call `preventDefault()`
+  on the `unchained:close` event of the page's `window`.
+- A Content Security Policy must allow `'self'` in `frame-src` and `frame-ancestors`.
+- Closing doesn't refresh the page below. To edit the row's object, use
+  [`change_form_sheet`](#in-a-sheet), which does.
 
 ## Autocompletes
 
