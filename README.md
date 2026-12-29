@@ -15,9 +15,9 @@ Works with your existing `ModelAdmin` classes. Requires Django 5.2+ and Python 3
 Not on PyPI, so install a tagged version from GitHub:
 
 ```sh
-uv add "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin" --tag v0.9.1
+uv add "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin" --tag v0.10.0
 # or
-pip install "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin@v0.9.1"
+pip install "django-unchained-admin @ git+https://github.com/matevz-ap/django-unchained-admin@v0.10.0"
 ```
 
 Then add it to your settings:

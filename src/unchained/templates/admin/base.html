@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 {% block responsive %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endblock %}
 <title>{% block title %}{% endblock %}</title>
-<meta name="htmx-config" content='{"includeIndicatorCSS":false,"defaultSettleDelay":0,"history":"reload"}'>
+{% if shell.favicon %}<link rel="icon" href="{% static shell.favicon %}">
+{% endif %}<meta name="htmx-config" content='{"includeIndicatorCSS":false,"defaultSettleDelay":0,"history":"reload"}'>
 <link rel="stylesheet" href="{% block stylesheet %}{% static "unchained/unchained.css" %}{% endblock %}" {% csp_nonce_attr %}>
 {% block dark-mode-vars %}{% endblock %}
 {% block extrastyle %}{% endblock %}

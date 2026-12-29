@@ -12,6 +12,8 @@ DEFAULTS = {
     "SITE_ICON": None,
     # Static path of an image to use instead of SITE_ICON.
     "SITE_LOGO": None,
+    # Static path of the browser tab's icon.
+    "SITE_FAVICON": None,
     # {"app_label.Model": "icon-name or emoji"}
     "ICONS": {},
     # Sidebar sections, see nav.py. None = Home + one section per app.

@@ -23,9 +23,9 @@ IMG = PKG / "static" / "admin" / "img"
 # currentColor, so they get a mid-tone that reads on both light and dark backgrounds.
 GRAY, GREEN, RED = "#8b8b8f", "#2b9a44", "#e5484d"
 ADMIN_IMAGES = {
-    "icon-yes": ("circle-check", GREEN),
-    "icon-no": ("circle-x", RED),
-    "icon-unknown": ("circle-help", GRAY),
+    "icon-yes": ("check", GREEN, 3),
+    "icon-no": ("x", RED, 3),
+    "icon-unknown": ("minus", GRAY, 3),
     "icon-addlink": ("plus", GRAY),
     "icon-changelink": ("pencil", GRAY),
     "icon-viewlink": ("eye", GRAY),
@@ -63,11 +63,11 @@ def main():
     (PKG / "lucide.json").write_text("{\n" + lines + "\n}\n")
     (PKG / "LICENSE.lucide").write_text(read(lucide, "LICENSE"))
 
-    for filename, (name, color) in ADMIN_IMAGES.items():
+    for filename, (name, color, *width) in ADMIN_IMAGES.items():
         (IMG / f"{filename}.svg").write_text(
             '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" '
-            f'fill="none" stroke="{color}" stroke-width="2" stroke-linecap="round" '
-            f'stroke-linejoin="round">{icons[name]}</svg>\n'
+            f'fill="none" stroke="{color}" stroke-width="{width[0] if width else 2}" '
+            f'stroke-linecap="round" stroke-linejoin="round">{icons[name]}</svg>\n'
         )
     print(f"htmx {HTMX}, Lucide {LUCIDE} ({len(icons)} icons)")
 

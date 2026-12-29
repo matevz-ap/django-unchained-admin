@@ -65,6 +65,7 @@ def shell(context):
     """Called first by base.html: page-level state, and starts collecting icons."""
     request = _request(context)
     result = {
+        "favicon": conf.get("SITE_FAVICON"),
         "styles": conf.get("STYLES"),
         "scripts": conf.get("SCRIPTS"),
         "theme": conf.theme(request),

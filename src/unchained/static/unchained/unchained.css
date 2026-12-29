@@ -154,15 +154,21 @@
     a { color: var(--u-accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     img { max-width: 100%; vertical-align: middle; }
-    /* Django's yes and no icons are <img>, so their own colors can't follow the theme: move the image
-       out of its box and use it as a mask over the theme's color instead. */
-    img:is([src*="/icon-yes."], [src*="/icon-no."]) {
+    /* Django's boolean icons are <img>, so their own colors can't follow the theme: move the image out
+       of its box and use it as a mask over the theme's color instead. The second mask layer keeps 15%
+       of that color around the icon, like the background of a badge. */
+    img:is([src*="/icon-yes."], [src*="/icon-no."], [src*="/icon-unknown."]) {
+        width: 20px;
+        max-width: none;
+        height: 20px;
+        border-radius: 50%;
         object-position: -99px;
         background: var(--u-green);
-        mask: url(../admin/img/icon-yes.svg) center / contain no-repeat;
+        mask: url(../admin/img/icon-yes.svg) center / 12px no-repeat, linear-gradient(rgb(0 0 0 / 15%) 0 0);
         forced-color-adjust: none;
     }
-    img[src*="/icon-no."] { background: var(--u-red); mask-image: url(../admin/img/icon-no.svg); }
+    img[src*="/icon-no."] { background: var(--u-red); mask-image: url(../admin/img/icon-no.svg), linear-gradient(rgb(0 0 0 / 15%) 0 0); }
+    img[src*="/icon-unknown."] { background: var(--u-gray); mask-image: url(../admin/img/icon-unknown.svg), linear-gradient(rgb(0 0 0 / 15%) 0 0); }
     small { font-size: 0.86em; color: var(--u-text-muted); }
     code, pre { font-family: var(--u-font-mono); font-size: 0.92em; }
     fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }

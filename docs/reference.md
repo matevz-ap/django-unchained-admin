@@ -741,6 +741,7 @@ Everything is optional.
 ```python
 UNCHAINED = {
     "SITE_ICON": "rocket",  # icon, emoji or letter; or "SITE_LOGO": "img/logo.svg"
+    "SITE_FAVICON": "img/favicon.ico",  # the browser tab's icon
     "ICONS": {"shop.Order": "shopping-cart"},  # or set `icon` on the ModelAdmin
     "STYLES": ["css/admin.css"],  # static paths, loaded after the theme
     "SCRIPTS": ["js/admin.js"],  # loaded after the theme's script
