@@ -158,6 +158,23 @@ add `hx-include="closest form"`.
 
 For the same in a form of your own, add `data-own-values` to the `<form>`.
 
+Two attributes handle the answer. They work on any page of the admin:
+
+- `data-revert` on a field shows a green border once it is saved. If saving fails, a message is shown
+  and a select or checkbox goes back to the saved choice. A text stays, and the field has
+  `data-unsaved` until it is saved.
+- `data-remove-row` on a field or button removes its row from the list, for example after approving it.
+
+```python
+        return format_html(
+            '<button type="button" class="button" hx-post="{}" hx-swap="none" data-remove-row>Approve</button>',
+            reverse("order_approve", args=[obj.pk]),
+        )
+```
+
+To say what went wrong, answer with a plain text and the status 400, 409 or 422. A redirect counts as
+a failure, because that is how an expired session answers.
+
 ## Actions
 
 `unchained.admin.action` is Django's `@admin.action` with more places to show an action in, an icon,

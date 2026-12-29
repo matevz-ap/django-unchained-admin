@@ -281,6 +281,44 @@
         },
     });
 
+    /* ---- Fields that save themselves: data-revert and data-remove-row ---- */
+    // A redirect is the login page of an expired session.
+    const isSaved = ({ response }) => Boolean(response?.raw.ok && !response.raw.redirected);
+    // Before the swap, which may replace the field and with it the way to its row.
+    document.addEventListener("htmx:after:request", ({ detail: { ctx } }) => {
+        const field = ctx.sourceElement;
+        if (!field.matches("[data-revert], [data-remove-row]")) return;
+        if (!isSaved(ctx)) {
+            ctx.swap = "none";
+        } else if (field.matches("[data-remove-row]")) {
+            const row = field.closest("tr");
+            if (row?.nextElementSibling?.matches(".panels")) row.nextElementSibling.remove();
+            row?.remove();
+            syncSelection();
+        }
+    });
+    document.addEventListener("htmx:finally:request", ({ detail: { ctx } }) => {
+        const field = ctx.sourceElement;
+        if (!field.matches("[data-revert], [data-remove-row]")) return;
+        const isBox = field.matches("[type=checkbox]");
+        const options = field.matches("select") ? [...field.options] : [];
+        if (isSaved(ctx)) {
+            delete field.dataset.unsaved;
+            if (isBox) field.defaultChecked = field.checked;
+            for (const option of options) option.defaultSelected = option.selected;
+            if (isBox || !field.matches("input, select, textarea")) return;
+            field.classList.add("saved");
+            setTimeout(() => field.classList.remove("saved"), 1500);
+            return;
+        }
+        // A choice goes back to what is saved. A text stays, so it isn't lost.
+        if (isBox) field.checked = field.defaultChecked;
+        for (const option of options) option.selected = option.defaultSelected;
+        field.dataset.unsaved = "";
+        const text = [400, 409, 422].includes(ctx.response?.status) ? (ctx.text ?? "").trim() : "";
+        window.alert(text && !text.startsWith("<") ? text : "Could not save the change.");
+    });
+
     /* ---- Row selection and the floating action bar ---- */
     const list = () => document.getElementById("changelist-form");
     const boxes = () => [...(list()?.querySelectorAll("input.action-select") ?? [])];

@@ -7,6 +7,7 @@
  * content that htmx swaps in.
  */
 (() => {
+    if (customElements.get("u-combobox")) return; // a page may load this twice
     let created = 0;
 
     function build(tag, properties = {}, ...children) {

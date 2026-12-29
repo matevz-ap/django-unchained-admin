@@ -196,6 +196,57 @@ class AdminBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(names.count("rating"), 2)
             self.assertEqual(names.count("_selected_action"), 2)
 
+    def test_list_field_reverts_or_removes_its_row(self):
+        def state(model_admin, obj):
+            return format_html(
+                '<select name="state" aria-label="State {0}" hx-post="/save/" hx-swap="none"'
+                " data-revert><option>1</option><option>5</option></select>"
+                '<input type="checkbox" aria-label="Done {0}" hx-post="/save/"'
+                ' hx-trigger="change" hx-swap="outerHTML" data-revert data-remove-row>',
+                obj.title,
+            )
+
+        page = self.page
+        answer = {"status": 422, "body": "Not allowed."}
+        page.route("**/save/", lambda route: route.fulfill(**answer))
+        messages = []
+        page.on("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
+        with (
+            mock.patch.object(IssueAdmin, "state", state, create=True),
+            mock.patch.object(IssueAdmin, "list_display", [*IssueAdmin.list_display, "state"]),
+        ):
+            page.goto(self.url)
+            select = page.get_by_label("State Regular task")
+            box = page.get_by_label("Done Regular task")
+            select.select_option("5")
+            expect(select).to_have_attribute("data-unsaved", "")
+            expect(select).to_have_value("1")
+            box.click()
+            expect(box).to_have_attribute("data-unsaved", "")
+            expect(box).not_to_be_checked()
+            self.assertEqual(messages, ["Not allowed."] * 2)
+
+            answer.update(status=200, body="<b>ok</b>")
+            select.select_option("5")
+            expect(select).to_have_class("saved")
+            expect(select).not_to_have_attribute("data-unsaved", "")
+            answer.update(status=500)
+            select.select_option("1")
+            expect(select).to_have_value("5")
+            self.assertEqual(messages[2:], ["Could not save the change."])
+
+            answer.update(status=200)
+            box.click()
+            expect(box).to_have_count(0)
+            expect(page.get_by_role("link", name="Regular task")).to_have_count(0)
+            expect(page.get_by_role("link", name="Urgent task")).to_be_visible()
+
+    def test_combobox_script_can_load_twice(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("admin:tasks_issue_add"))
+        page.add_script_tag(url="/static/unchained/combobox.js")
+        expect(page.locator("u-combobox input").first).to_be_visible()
+
     def test_mobile_filter_panel(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})

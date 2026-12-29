@@ -629,6 +629,9 @@
         background: color-mix(in srgb, var(--color, var(--u-gray)) 15%, transparent);
     }
 
+    /* A field with data-revert, for a moment after it was saved. */
+    :is(input, select, textarea).saved { border-color: var(--u-green); }
+
     /* Positioned so that hidden labels in the table scroll with it and don't widen the page. */
     .results { position: relative; overflow-x: auto; }
     #result_list { width: 100%; }

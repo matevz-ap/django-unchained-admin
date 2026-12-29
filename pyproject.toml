@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "django-unchained-admin"
-version = "0.8.0"
+version = "0.9.0"
 description = "A slim Django admin theme: plain CSS, htmx and Lucide icons. No build step."
 readme = "README.md"
 requires-python = ">=3.12"
