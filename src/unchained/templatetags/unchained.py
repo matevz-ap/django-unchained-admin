@@ -326,6 +326,16 @@ def list_view_links(context, cl):
     return list_views.get_links(cl, request, page_menus.get_params(request))
 
 
+@register.simple_tag
+def lazy_totals_url(cl):
+    """Where to load the totals from after the page, or "" to include them."""
+    if cl.is_popup or not getattr(cl.model_admin, "list_totals_lazy", False):
+        return ""
+    if not hasattr(cl, "get_totals_queryset"):
+        return ""
+    return cl.get_query_string()
+
+
 @register.simple_tag(takes_context=True)
 def list_totals(context, cl):
     """

@@ -3,6 +3,7 @@ import re
 from html import unescape
 from unittest import mock
 
+from django import forms
 from django.contrib import admin
 from django.test import override_settings
 from django.urls import reverse
@@ -10,7 +11,9 @@ from tasks.admin import (
     IssueAdmin,
     TeamAdmin,
 )
-from tasks.models import Issue
+from tasks.models import Issue, Project
+
+from unchained.admin import UrlCombobox, UrlComboboxMultiple
 
 from .base import HTMX, AdminTestCase
 
@@ -148,3 +151,28 @@ class SheetTests(AdminTestCase):
     def test_other_popups_are_unchanged(self):
         response = self.client.post(f"{self.form_url}?_popup=1", self.data)
         self.assertContains(response, "data-popup-response")
+
+
+class UrlComboboxTests(AdminTestCase):
+    def test_only_selected_choices_are_loaded(self):
+        class Form(forms.Form):
+            project = forms.ModelChoiceField(
+                Project.objects.all(), widget=UrlCombobox("/search/", min_length=2)
+            )
+            others = forms.ModelMultipleChoiceField(
+                Project.objects.all(), widget=UrlComboboxMultiple("/x/", placeholder="Others")
+            )
+
+        with self.assertNumQueries(0):
+            html = str(Form())
+        self.assertIn('data-url="/search/"', html)
+        self.assertIn('data-min-length="2"', html)
+        self.assertIn('data-label="Others"', html)
+        self.assertNotIn("Launch", html)
+        other = Project.objects.create(name="Other", team=self.team)
+        form = Form({"project": self.project.pk, "others": [self.project.pk]})
+        self.assertTrue(form.is_valid())
+        html = str(form)
+        self.assertEqual(html.count(f'<option value="{self.project.pk}" selected>Launch'), 2)
+        self.assertNotIn(other.name + "</option>", html)
+        self.assertIn("Select a valid choice", str(Form({"project": "nope"})))

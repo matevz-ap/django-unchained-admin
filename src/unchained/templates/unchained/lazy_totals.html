@@ -1,0 +1,1 @@
+{# Replaced by totals.html. If that fails, the list stays as it is. #}<dl class="totals" aria-busy="true" hx-get="{{ totals_url }}" hx-headers='{"X-Unchained": "totals"}' hx-trigger="load" hx-target="this" hx-swap="outerHTML" hx-status:4xx="swap:none" hx-status:5xx="swap:none">{% for label in cl.model_admin.list_totals %}<div><dt>{{ label }}</dt><dd>…</dd></div>{% endfor %}</dl>

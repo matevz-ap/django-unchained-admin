@@ -12,11 +12,15 @@ a list of groups:
                 {"title": "Report", "icon": "chart-line", "link": lambda request, pk: ...},
             ],
         },
+        "shop.menus.get_menu",
     ]
 
 The first kind links lists, and is shown on those. The second is about one object: its items lead
 to its form and to lists that are filtered by it. That filter, in the URL, is what tells which
 object it is; Django already keeps it in the links from a list to its forms and back.
+
+The third is a function, or the path of one, for menus that depend on more than that. It takes the
+request, the model's options and the object, and returns a group of links for the page or None.
 """
 
 from django.apps import apps
@@ -30,6 +34,10 @@ from django.utils.http import urlencode
 from . import conf, nav
 
 PRESERVED_FILTERS = "_changelist_filters"
+
+
+def _groups():
+    return [group for group in conf.get("PAGE_MENUS") if isinstance(group, dict)]
 
 
 def _model_of(item):
@@ -56,7 +64,7 @@ def find_scope(request, opts):
     params = request.GET
     if PRESERVED_FILTERS in params:
         params = QueryDict(params[PRESERVED_FILTERS])
-    for group in conf.get("PAGE_MENUS"):
+    for group in _groups():
         for item in group["items"] if "object" in group else ():
             if _model_of(item) != opts.label_lower or "field" not in item:
                 continue
@@ -120,17 +128,37 @@ def _object_result(builder, group, current, obj):
     }
 
 
+def _function_result(builder, source, opts, obj):
+    """The menu of a function, which decides where it is shown."""
+    if not (group := conf.load(source)(builder.request, opts, obj)):
+        return None
+    items = [item for item in map(builder.item, group["items"]) if item]
+    for item in items:
+        item.setdefault("active", item["url"].partition("?")[0] == builder.request.path)
+    current = next((item for item in items if item["active"]), {})
+    return {
+        "items": items,
+        "display": group.get("display", "tabs"),
+        "title": current.get("title") or (opts.verbose_name_plural if opts else ""),
+        "icon": current.get("icon"),
+        "params": {},
+    }
+
+
 def build(request, app_list, opts, obj):
     """
     ``{"items", "display", "title", "object", "object_url", "list", "params"}``: the object that
     the page is about, if it isn't the object's own, the sidebar item of its model's list, and the
     parameters that keep a list about the object.
     """
-    groups = conf.get("PAGE_MENUS")
     result = {"items": [], "params": {}}
-    if not groups:
+    if not (config := conf.get("PAGE_MENUS")):
         return result
     builder = _Builder(request, app_list)
+    for source in config:
+        if not isinstance(source, dict) and (found := _function_result(builder, source, opts, obj)):
+            return found
+    groups = _groups()
     if opts and obj is not None:
         for group in groups:
             if group.get("object", "").lower() == opts.label_lower:
@@ -204,6 +232,14 @@ def check_page_menus():
     """What is wrong with UNCHAINED["PAGE_MENUS"]."""
     problems = []
     for group in conf.get("PAGE_MENUS"):
+        if isinstance(group, str) or callable(group):
+            try:
+                valid = callable(conf.load(group))
+            except ImportError:
+                valid = False
+            if not valid:
+                problems.append(f"refers to '{group}', which is not a function.")
+            continue
         if not isinstance(group, dict) or not isinstance(group.get("items"), list | tuple):
             problems.append(f"has the group {group!r}, which is not a dictionary with 'items'.")
             continue

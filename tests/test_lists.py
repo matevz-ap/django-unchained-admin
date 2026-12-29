@@ -186,6 +186,23 @@ class TotalsTests(AdminTestCase):
         cl = plain(Team, admin.site).get_changelist_instance(request)
         self.assertEqual(list_totals({"request": request}, cl), [])
 
+    def test_lazy(self):
+        self.patch(list_totals={"All issues": Count("pk")}, list_totals_lazy=True)
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.totals("?status__exact=todo"), {"All issues": "…"})
+        self.assertFalse([q for q in queries if "list_total_0" in q["sql"]])
+        self.assertIn('hx-get="?status__exact=todo"', self.get(self.url + "?status__exact=todo"))
+        self.assertNotIn('class="totals"', self.get(self.url + "?_popup=1"))
+        headers = {"X-Unchained": "totals"}
+        self.assertEqual(
+            self.get(self.url + "?status__exact=todo", headers=headers),
+            '<dl class="totals"><div><dt>All issues</dt><dd>2</dd></div></dl>\n',
+        )
+        response = self.client.get(self.url + "?nope=1", headers=headers)
+        self.assertEqual(response.status_code, 400)
+        self.client.force_login(get_user_model().objects.create_user("clerk", is_staff=True))
+        self.assertEqual(self.client.get(self.url, headers=headers).status_code, 403)
+
     def test_absent_without_totals_and_in_popups(self):
         self.assertNotIn('class="totals"', self.get(self.url + "?_popup=1"))
         self.assertNotIn('class="totals"', self.get(reverse("admin:tasks_team_changelist")))

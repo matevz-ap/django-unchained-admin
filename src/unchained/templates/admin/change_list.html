@@ -27,7 +27,7 @@
 {% change_form_sheet_url cl as sheet_url %}<div id="changelist"{% if sheet_url %} data-form-sheet="{{ sheet_url }}"{% endif %}>
 {% list_view_links cl as views %}<div class="list-head">{% if menu.as_tabs %}{% include "unchained/page_tabs.html" %}{% endif %}
 {% block views %}{% if views %}<div {% hx_list cl %}>{% include "unchained/list_views.html" %}</div>{% endif %}{% endblock %}
-{% block totals %}{% list_totals cl as totals %}{% if totals %}{% include "unchained/totals.html" %}{% endif %}{% endblock %}</div>
+{% block totals %}{% lazy_totals_url cl as totals_url %}{% if totals_url %}{% include "unchained/lazy_totals.html" %}{% else %}{% include "unchained/list_totals.html" %}{% endif %}{% endblock %}</div>
 {% if cl.model_admin.list_before_template and not is_popup %}<div class="list-before">{% include cl.model_admin.list_before_template %}</div>{% endif %}
 <div class="toolbar" {% hx_list cl %}>
   {% block search %}{% search_form cl %}{% endblock %}

@@ -357,11 +357,30 @@ class PageMenuTests(AdminTestCase):
                 self.menu(self.project_url)[0][1], ("Report", f"/report/{self.project.pk}/")
             )
 
+    def test_function(self):
+        def get_menu(request, opts, obj):
+            if request.path not in (self.url, self.project_url):
+                return None
+            links = [
+                "tasks.Issue",
+                {"title": "Filtered", "link": f"{self.project_url}?a=b"},
+                {"title": "Hidden", "link": "/x/", "permission": lambda request: False},
+            ]
+            return {"items": links}
+
+        with override_settings(UNCHAINED={"PAGE_MENUS": [get_menu, {"items": ["tasks.Issue"]}]}):
+            self.assertEqual(checks.check_page_menus(None), [])
+            expected = [("Issues", self.url), ("Filtered", f"{self.project_url}?a=b")]
+            self.assertEqual(self.menu(self.url), (expected, "Issues"))
+            self.assertEqual(self.menu(self.project_url), (expected, "Filtered"))
+            self.assertEqual(self.menu(reverse("admin:tasks_team_changelist")), ([], None))
+
     def test_mistakes_are_reported(self):
         self.assertEqual(page_menus.check_page_menus(), [])
         project = {"object": "tasks.Project"}
         for group in (
             "auth",
+            "tasks.models.nothing",
             {"items": ["tasks.Nothing"]},
             {"items": [{"title": "No link"}]},
             {**project, "items": ["tasks.Project", "tasks.Issue"]},

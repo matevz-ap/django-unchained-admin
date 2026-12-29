@@ -13,7 +13,12 @@ from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.admin.widgets import AutocompleteMixin as DjangoAutocompleteMixin
 from django.contrib.admin.widgets import AutocompleteSelect, AutocompleteSelectMultiple
 from django.core import checks
-from django.core.exceptions import EmptyResultSet, FieldDoesNotExist, PermissionDenied
+from django.core.exceptions import (
+    EmptyResultSet,
+    FieldDoesNotExist,
+    PermissionDenied,
+    ValidationError,
+)
 from django.db import models
 from django.forms.models import ModelChoiceIterator
 from django.forms.utils import flatatt
@@ -231,6 +236,19 @@ class ModelAutocomplete(Autocomplete):
         return []
 
 
+def _render_combobox(select, attrs):
+    data = {
+        "data-empty": _("No matches"),
+        "data-error": _("Couldn’t load the results."),
+        "data-clear": _("Clear"),
+        "data-remove": _("Remove"),
+        **attrs,
+    }
+    if minimum := data.get("data-min-length"):
+        data["data-short"] = _("Type at least %d characters.") % minimum
+    return format_html("{}<u-combobox{}></u-combobox>", select, flatatt(data))
+
+
 class ComboboxMixin:
     """
     A <select> with only the selected options, followed by the <u-combobox> that combobox.js
@@ -292,23 +310,17 @@ class ComboboxMixin:
             "data-url": self.get_url(),
             # Reverse relations have no verbose_name.
             "data-label": str(getattr(self.field, "verbose_name", self.field.name)),
-            "data-empty": _("No matches"),
-            "data-error": _("Couldn’t load the results."),
-            "data-clear": _("Clear"),
-            "data-remove": _("Remove"),
             **self.combobox_attrs,
         }
         if source.placeholder:
             data["data-placeholder"] = str(source.placeholder)
         if source.min_length:
             data["data-min-length"] = source.min_length
-            data["data-short"] = _("Type at least %d characters.") % source.min_length
         if source.depends_on:
             data["data-depends-on"] = " ".join(source.depends_on)
         if self.is_required:
             data["data-required"] = True
-        select = super().render(name, value, attrs, renderer)
-        return format_html("{}<u-combobox{}></u-combobox>", select, flatatt(data))
+        return _render_combobox(super().render(name, value, attrs, renderer), data)
 
     @property
     def media(self):
@@ -325,6 +337,71 @@ class Combobox(ComboboxMixin, AutocompleteSelect):
 
 
 class ComboboxMultiple(ComboboxMixin, AutocompleteSelectMultiple):
+    pass
+
+
+class UrlComboboxMixin:
+    """
+    For forms outside a ModelAdmin: suggestions come from a view of your own, which gets ``term``
+    and ``page`` and answers like Django's autocomplete view.
+    """
+
+    def __init__(self, url, attrs=None, choices=(), min_length=0, placeholder=""):
+        super().__init__(attrs, choices)
+        self.url = url
+        self.min_length = min_length
+        self.placeholder = placeholder
+
+    def use_required_attribute(self, initial):
+        return not self.is_hidden  # Django's would run the query for the first choice
+
+    def build_attrs(self, base_attrs, extra_attrs=None):
+        return {**super().build_attrs(base_attrs, extra_attrs), "autocomplete": "off"}
+
+    def get_selected(self, values):
+        """(value, label) pairs. Only these are loaded, not every choice."""
+        if not values:
+            return []
+        if not isinstance(self.choices, ModelChoiceIterator):
+            return [choice for choice in self.choices if str(choice[0]) in values]
+        field = self.choices.field
+        try:
+            queryset = self.choices.queryset.filter(
+                **{f"{field.to_field_name or 'pk'}__in": values}
+            )
+        except (TypeError, ValueError, ValidationError):
+            return []  # not an ID, which the form reports
+        return [self.choices.choice(obj) for obj in queryset]
+
+    def optgroups(self, name, value, attrs=None):
+        values = [v for v in dict.fromkeys(value) if v]
+        options = []
+        if not self.allow_multiple_selected:
+            options.append(self.create_option(name, "", "", not values, 0))
+        for index, (option, label) in enumerate(self.get_selected(values), 1):
+            options.append(self.create_option(name, option, label, True, index))
+        return [(None, options, 0)]
+
+    def render(self, name, value, attrs=None, renderer=None):
+        data = {"data-url": str(self.url), "data-label": str(self.placeholder or name)}
+        if self.placeholder:
+            data["data-placeholder"] = str(self.placeholder)
+        if self.min_length:
+            data["data-min-length"] = self.min_length
+        if self.is_required:
+            data["data-required"] = True
+        return _render_combobox(super().render(name, value, attrs, renderer), data)
+
+    @property
+    def media(self):
+        return COMBOBOX_MEDIA
+
+
+class UrlCombobox(UrlComboboxMixin, forms.Select):
+    pass
+
+
+class UrlComboboxMultiple(UrlComboboxMixin, forms.SelectMultiple):
     pass
 
 

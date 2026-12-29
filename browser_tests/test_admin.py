@@ -302,3 +302,14 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         page.locator(".date-icon").first.click()
         page.locator(".calendarbox").first.get_by_text("Today", exact=True).click()
         expect(page.locator(".vDateField").first).not_to_have_value("")
+
+    def test_lazy_totals_follow_the_filters(self):
+        with mock.patch.object(IssueAdmin, "list_totals_lazy", True):
+            self.page.goto(self.url)
+            totals = self.page.locator("dl.totals:not([aria-busy])")
+            expect(totals).to_be_visible()
+            self.assertNotIn("…", totals.inner_text())
+            self.page.get_by_role("link", name="Urgent", exact=True).click()
+            expect(self.page).to_have_url(re.compile("priority"))
+            expect(totals).to_be_visible()
+            self.assertNotIn("…", totals.inner_text())

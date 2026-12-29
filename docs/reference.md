@@ -60,6 +60,9 @@ class OrderAdmin(ModelAdmin):
 
 All totals are one extra query, but on every visit, and without filters it reads the whole table.
 
+To show the list first and load slow totals after it, set `list_totals_lazy = True`. Until then,
+the labels of `list_totals` are shown without values.
+
 If `get_queryset()` has slow annotations that the totals don't need, give the totals a queryset of
 their own. The list's filters and search are applied to it:
 
@@ -433,6 +436,22 @@ class IssueAdmin(ModelAdmin):
   permission for the related one. Override `has_permission(request)` to change the latter.
 - Autocompletes only suggest. To reject other values, use `limit_choices_to` or validate the form.
 
+For a form outside a `ModelAdmin`, such as that of an action, use the widget with a view of your own.
+It gets `term` and `page`, and answers like Django's autocomplete view:
+
+```python
+from unchained.admin import UrlCombobox, UrlComboboxMultiple
+
+
+class MoveForm(forms.Form):
+    project = forms.ModelChoiceField(
+        Project.objects.all(),
+        widget=UrlCombobox(reverse_lazy("project_search"), min_length=2, placeholder="Project"),
+    )
+```
+
+Only the selected objects are loaded for the page. Pages of your own need `{{ form.media }}`.
+
 ## Filters
 
 Django's filters work unchanged. These add a small form to the filter's menu, for any `ModelAdmin`:
@@ -565,6 +584,26 @@ also in `list_filter`.
 - Items take the same options as those of the [sidebar](#settings), except for `badge`. Pages that the
   user may not open are left out, and there is no menu for a single one.
 - A list about an object runs one more query, to get that object.
+
+For menus that depend on more than the list or object, add a function or its dotted path. It is
+called on every page, also those of your own that extend `admin/base_site.html`, and goes before the
+other groups:
+
+```python
+"PAGE_MENUS": ["shop.menus.get_menu"]
+
+
+def get_menu(request, opts, obj):  # opts and obj are None on pages without a model or object
+    if request.resolver_match.url_name in {"shop_order_changelist", "shop_report"}:
+        return {
+            "items": [
+                "shop.Order",
+                {"title": "Report", "link": "shop_report", "permission": "shop.view_order"},
+            ],
+        }
+```
+
+An item is the current page if its path is that of the request, or set its `active` yourself.
 
 To change the HTML, override `unchained/page_tabs.html`, or `unchained/page_menu.html` for the title.
 

@@ -32,6 +32,8 @@ from .autocomplete import (
     AutocompletesMixin,
     AutocompleteViewMixin,
     ModelAutocomplete,
+    UrlCombobox,
+    UrlComboboxMultiple,
     fetch_once,
 )
 from .compat import ActionLocation, ActionLocationMixin
@@ -53,6 +55,8 @@ __all__ = [
     "TablePanel",
     "TabularInline",
     "UnchainedMixin",
+    "UrlCombobox",
+    "UrlComboboxMultiple",
     "action",
 ]
 
@@ -78,7 +82,7 @@ class ChangeListMixin:
         return self._filters
 
     def get_results(self, request):
-        if _count_requested(request, self.model_admin):
+        if _requested(request, self.model_admin):
             return  # The filtered queryset is ready. Don't fetch the page too.
         if self.model_admin.list_count is True:
             self.get_counted_results(request)
@@ -339,12 +343,16 @@ class SharedChoicesMixin:
         return field
 
 
-def _count_requested(request, model_admin):
-    return (
-        model_admin.list_count == "on_demand"
-        and request.method == "GET"
-        and request.headers.get("X-Unchained") == "count"
-    )
+def _requested(request, model_admin):
+    """The part of the list that is asked for on its own: "count", "totals" or None."""
+    if request.method != "GET":
+        return None
+    offered = {
+        "count": model_admin.list_count == "on_demand",
+        "totals": model_admin.list_totals_lazy,
+    }
+    part = request.headers.get("X-Unchained")
+    return part if offered.get(part) else None
 
 
 class UnchainedMixin(AutocompleteViewMixin, SharedChoicesMixin, ActionLocationMixin):
@@ -359,6 +367,8 @@ class UnchainedMixin(AutocompleteViewMixin, SharedChoicesMixin, ActionLocationMi
     list_panels_open = False
     # {"label": aggregate}, shown above the list for the rows of all pages.
     list_totals = {}
+    # Load the totals after the page, so that slow ones don't hold up the list.
+    list_totals_lazy = False
     # False skips the total. "on_demand" offers it when the user clicks the count.
     list_count = True
     # {"label": {"query string parameter": value}}, links above the list. See list_views.py
@@ -482,13 +492,17 @@ class UnchainedMixin(AutocompleteViewMixin, SharedChoicesMixin, ActionLocationMi
         return response
 
     def changelist_view(self, request, extra_context=None):
-        if _count_requested(request, self):
+        if part := _requested(request, self):
             if not self.has_view_or_change_permission(request):
                 raise PermissionDenied
             try:
                 cl = self.get_changelist_instance(request)
             except IncorrectLookupParameters as error:
                 raise BadRequest from error
+            if part == "totals":
+                return HttpResponse(
+                    render_to_string("unchained/list_totals.html", {"cl": cl}, request)
+                )
             count = cl.queryset.count()
             name = self.opts.verbose_name if count == 1 else self.opts.verbose_name_plural
             return JsonResponse({"count": count, "label": f"{number_format(count)} {name}"})
