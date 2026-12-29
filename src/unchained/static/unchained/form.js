@@ -6,23 +6,28 @@
     const editableList = form.id === "changelist-form";
     const TAB_KEY = "unchained:tab";
 
-    /* ---- Tabs: fieldsets and inlines with the class "tab" ---- */
+    /* ---- Tabs: fieldsets and inlines with the class "tab", and "tab-section" for more fieldsets in one ---- */
     function setUpTabs() {
         const tabs = [];
-        for (const section of form.querySelectorAll(".module.tab")) {
+        let current = null; // the tab that sections are added to
+        for (const section of form.querySelectorAll(".module:is(.tab, .tab-section)")) {
             const group = section.closest(".inline-group");
             const heading = section.querySelector(
                 [":scope > ", ":scope > details > summary > "]
                     .map((path) => path + (group ? ".inline-heading" : ".fieldset-heading")).join(),
             );
             section.classList.add("tab-ready");
+            if (!section.matches(".tab")) {
+                if (current && !group) current.panels.push(section);
+                continue;
+            }
+            current = null;
             // Without a name there is nothing to click on; and an inline's own fieldsets stay in it.
             if (!heading) continue;
             const details = section.querySelector(":scope > details");
             if (details) details.open = true;
-            const panel = group ?? section;
-            panel.id ||= `tab-panel-${tabs.length}`;
-            tabs.push({ panel, section, title: heading.textContent.trim() });
+            current = { panels: [group ?? section], section, title: heading.textContent.trim() };
+            tabs.push(current);
         }
         if (tabs.length < 2) return;
 
@@ -30,21 +35,22 @@
         list.className = "tabs";
         list.setAttribute("role", "tablist");
         function select(selected) {
-            for (const { button, panel } of tabs) {
+            for (const { button, panels } of tabs) {
                 const active = button === selected;
                 button.setAttribute("aria-selected", active);
                 button.tabIndex = active ? 0 : -1;
-                panel.hidden = !active;
+                for (const panel of panels) panel.hidden = !active;
             }
         }
-        for (const tab of tabs) {
+        for (const [index, tab] of tabs.entries()) {
+            tab.panels.forEach((panel, part) => { panel.id ||= `tab-panel-${index}-${part}`; });
             tab.section.classList.add("in-tab"); // the tab replaces its heading
             const button = document.createElement("button");
             button.type = "button";
             button.setAttribute("role", "tab");
-            button.setAttribute("aria-controls", tab.panel.id);
+            button.setAttribute("aria-controls", tab.panels.map((panel) => panel.id).join(" "));
             button.dataset.title = button.textContent = tab.title;
-            tab.errors = tab.panel.querySelectorAll(".errorlist").length;
+            tab.errors = tab.panels.reduce((sum, panel) => sum + panel.querySelectorAll(".errorlist").length, 0);
             if (tab.errors) {
                 const badge = document.createElement("span");
                 badge.className = "badge";
@@ -69,7 +75,7 @@
             select(next);
             next.focus();
         });
-        tabs[0].panel.before(list);
+        tabs[0].panels[0].before(list);
 
         // "Save and continue editing" comes back to the same tab.
         let remembered = null;

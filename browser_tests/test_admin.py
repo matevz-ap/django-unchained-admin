@@ -303,6 +303,15 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         page.locator(".calendarbox").first.get_by_text("Today", exact=True).click()
         expect(page.locator(".vDateField").first).not_to_have_value("")
 
+    def test_tab_shows_its_sections(self):
+        page = self.page
+        page.goto(self.live_server_url + f"/admin/tasks/issue/{self.issue_pk}/change/")
+        dates = page.get_by_role("heading", name="Dates")
+        expect(dates).to_be_visible()
+        expect(page.get_by_role("tab", name="Dates")).to_have_count(0)
+        page.get_by_role("tab", name="Labels").click()
+        expect(dates).not_to_be_visible()
+
     def test_lazy_totals_follow_the_filters(self):
         with mock.patch.object(IssueAdmin, "list_totals_lazy", True):
             self.page.goto(self.url)

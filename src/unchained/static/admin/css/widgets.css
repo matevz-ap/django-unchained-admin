@@ -4,9 +4,20 @@
     .related-widget-wrapper { display: flex; align-items: center; gap: 2px; width: 100%; }
     .related-widget-wrapper > :is(select, .select2-container, .selector) { flex: 1; min-width: 0; margin-inline-end: 4px; }
     .related-widget-wrapper-link { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; }
-    .related-widget-wrapper-link:not([href]) { opacity: 0.35; }
+    .related-widget-wrapper-link:not([href]) { visibility: hidden; }
     .related-widget-wrapper-link[href]:hover { background: var(--u-bg-active); }
     .related-widget-wrapper-link img { width: 16px; height: 16px; }
+    /* The change link opens the object too, and has its delete button. */
+    .delete-related, .change-related ~ .view-related { display: none; }
+    /* In a form with labels above the fields, the links are at the end of the label's line. */
+    .aligned .flex-container:not(.form-multiline):has(.related-widget-wrapper) { position: relative; }
+    .aligned .related-widget-wrapper > :is(select, .select2-container, .selector, u-combobox) { margin-inline-end: 0; }
+    .aligned .related-widget-wrapper-link { position: absolute; top: -2px; inset-inline-end: 0; width: 24px; height: 24px; background: var(--u-bg); }
+    .aligned .add-related ~ .view-related, .aligned .change-related:has(~ .add-related) { inset-inline-end: 26px; }
+    @media (hover: hover) {
+        .related-widget-wrapper-link { opacity: 0; }
+        :is(.related-widget-wrapper, .aligned .flex-container:not(.form-multiline)):is(:hover, :focus-within) .related-widget-wrapper-link { opacity: 1; }
+    }
     .related-lookup { display: inline-block; width: 28px; height: 28px; vertical-align: middle; background: url(../img/search.svg) center no-repeat; }
     :is(.vForeignKeyRawIdAdminField, .vManyToManyRawIdAdminField) { width: 160px; }
 
@@ -19,7 +30,10 @@
     p.datetime > input { grid-column: 2; }
     p.datetime:has(.datetimeshortcuts) { grid-template-columns: auto auto 1fr; }
     p.datetime:has(.datetimeshortcuts) > input { grid-column: 2; }
-    .datetimeshortcuts { font-size: 13px; color: var(--u-text-muted); white-space: nowrap; }
+    /* Only the icon, inside the input. "Today" and "Now" are in the popup it opens. */
+    :is(.vDateField, .vTimeField):has(+ .datetimeshortcuts) { padding-inline-end: 32px; vertical-align: middle; }
+    .datetimeshortcuts { position: relative; display: inline-block; width: 24px; height: 24px; margin-inline: -28px 4px; vertical-align: middle; font-size: 0; line-height: 0; white-space: nowrap; }
+    .datetimeshortcuts > :first-child { display: none; }
     .datetimeshortcuts :is(.clock-icon, .date-icon) { display: inline-block; width: 24px; height: 24px; vertical-align: middle; background: center no-repeat; border-radius: 4px; }
     .datetimeshortcuts button:hover span { background-color: var(--u-bg-active); }
     .clock-icon { background-image: url(../img/icon-clock.svg) !important; }

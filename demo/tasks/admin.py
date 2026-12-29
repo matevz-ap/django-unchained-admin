@@ -179,11 +179,11 @@ class IssueAdmin(ModelAdmin):
                     "project",
                     "assignee",
                     "region",
-                    ("due", "remind_at"),
                     "blocked",
                 ],
             },
         ),
+        ("Dates", {"fields": [("due", "remind_at")], "classes": ["tab-section"]}),
         ("Labels", {"fields": ["labels"], "classes": ["tab"]}),
     ]
     conditional_fields = {"region": {"team": True}, "remind_at": {"due": True}}

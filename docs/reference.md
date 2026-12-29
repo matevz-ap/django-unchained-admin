@@ -263,6 +263,15 @@ class IssueAdmin(ModelAdmin):
     ]
 ```
 
+To divide a long tab, add the class `tab-section` to the fieldsets after the one with `tab`. They are
+shown in the same tab, each under its name:
+
+```python
+        ("Planning", {"fields": ["team", "project"], "classes": ["tab"]}),
+        ("Dates", {"fields": ["due", "remind_at"], "classes": ["tab-section"]}),
+        ("Labels", {"fields": ["labels"], "classes": ["tab"]}),
+```
+
 `conditional_fields` shows fields only while others have certain values:
 
 ```python

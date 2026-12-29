@@ -48,7 +48,7 @@
     .tabs [aria-selected="true"] { border-color: var(--u-primary); color: var(--u-text); }
     .in-tab > :is(.fieldset-heading, .inline-heading) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     /* Don't show every tab for a moment before the script has run. */
-    @media (scripting: enabled) { .change-form .module.tab[aria-labelledby]:not(.tab-ready) { visibility: hidden; } }
+    @media (scripting: enabled) { .change-form .module:is(.tab, .tab-section)[aria-labelledby]:not(.tab-ready) { visibility: hidden; } }
 
     /* A section whose fields are all hidden by conditional_fields. */
     .module.aligned:has(.form-row[hidden]):not(:has(.form-row:not([hidden], .hidden))) { display: none; }
