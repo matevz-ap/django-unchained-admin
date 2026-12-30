@@ -154,6 +154,22 @@ class AdminBrowserTests(StaticLiveServerTestCase):
         page.locator('[name="_save"]').click()
         expect(page.locator(".messagelist")).to_contain_text("changed successfully")
 
+    def test_save_stays_in_view_in_a_long_editable_list(self):
+        page = self.page
+        page.goto(self.live_server_url + reverse("admin:tasks_team_changelist"))
+        page.locator("#result_list tbody tr").evaluate("row => (row.style.height = '2000px')")
+        save = page.locator('.changelist-footer [name="_save"]')
+        expect(save).to_be_in_viewport(ratio=1)
+        # A field that gets the focus isn't left behind the bar.
+        bottom = "element => element.getBoundingClientRect().bottom"
+        active = page.locator("#id_form-0-active")
+        active.focus()
+        bar_top = page.locator(".changelist-footer").evaluate("e => e.getBoundingClientRect().top")
+        self.assertLessEqual(active.evaluate(bottom), bar_top)
+        page.locator("#id_form-0-active").uncheck()
+        save.click()
+        expect(page.locator(".messagelist")).to_contain_text("changed successfully")
+
     def test_list_field_sends_only_its_own_value(self):
         def rating(model_admin, obj):
             return format_html(

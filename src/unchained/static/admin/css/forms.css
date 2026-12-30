@@ -59,7 +59,8 @@
         position: sticky;
         bottom: 0;
         z-index: 5;
-        padding: 12px 0;
+        min-height: 49px; /* as high as the top bar */
+        padding: 6px 0;
         background: var(--u-bg);
         border-top: 1px solid var(--u-border);
     }

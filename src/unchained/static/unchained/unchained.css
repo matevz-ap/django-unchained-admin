@@ -741,9 +741,22 @@
     .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 72px 16px; color: var(--u-text-muted); }
     .empty svg.icon { width: 24px; height: 24px; }
 
-    .changelist-footer { display: flex; align-items: center; gap: 16px; padding: 12px var(--u-gutter); }
+    /* Pages and Save stay in view however long the list is. */
+    .changelist-footer {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-height: 48px; /* with its line as high as the top bar */
+        padding: 6px var(--u-gutter);
+        background: var(--u-bg);
+        box-shadow: 0 -1px var(--u-border);
+    }
     .changelist-footer:not(:has(*)) { display: none; }
     .changelist-footer > input { margin-inline-start: auto; }
+    #result_list :is(a, button, input, select, textarea) { scroll-margin-bottom: 56px; } /* not behind it when focused */
     .paginator { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
     .paginator > * { min-width: 28px; padding: 3px 8px; border-radius: calc(var(--u-radius) - 2px); color: var(--u-text-muted); text-align: center; }
     .paginator a:hover { background: var(--u-bg-hover); text-decoration: none; }
